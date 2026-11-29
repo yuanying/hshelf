@@ -24,6 +24,7 @@ RUN go build -trimpath -o /out/hshelf ./cmd/hshelf
 FROM gcr.io/distroless/static-debian13:nonroot
 
 COPY --from=build /out/hshelf /hshelf
-ENV HSHELF_LISTEN=0.0.0.0:9292
+ENV HSHELF_LISTEN=0.0.0.0:9292 \
+    HSHELF_CACHE=/tmp/hshelf-cache
 EXPOSE 9292
 ENTRYPOINT ["/hshelf"]
