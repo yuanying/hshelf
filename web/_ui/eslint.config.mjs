@@ -1,7 +1,7 @@
 import parser from "@typescript-eslint/parser";
 
 export default [{
-  files: ["src/**/*.{ts,tsx}"],
+  files: ["**/*.{ts,tsx}"],
   languageOptions: { parser },
   rules: {
     "no-debugger": "error",
