@@ -38,7 +38,7 @@ func Open(dir string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	dsn := url.URL{Scheme: "file", Path: filepath.ToSlash(filename)}
+	dsn := url.URL{Scheme: "file", Path: filepath.ToSlash(filename), RawQuery: "_busy_timeout=5000"}
 	db, err := sql.Open("sqlite", dsn.String())
 	if err != nil {
 		return nil, err
