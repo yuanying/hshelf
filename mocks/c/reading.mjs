@@ -61,13 +61,13 @@ export function createReadingSettings(main, works) {
       </div>
     </form>`;
     main.append(dialog);
-    dialog.addEventListener('close', () => {
-      if (dialog.returnValue === 'save') {
-        save(work, Object.fromEntries(new FormData(dialog.querySelector('form'))));
-        onSave?.();
-      }
-      dialog.remove();
+    const form = dialog.querySelector('form');
+    form.addEventListener('submit', event => {
+      if (event.submitter?.value !== 'save') return;
+      save(work, Object.fromEntries(new FormData(form)));
+      onSave?.();
     });
+    dialog.addEventListener('close', () => dialog.remove());
     dialog.showModal();
   }
 

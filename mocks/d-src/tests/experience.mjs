@@ -10,7 +10,12 @@ const failures = [];
 const count = value => page.waitForFunction(value => document.querySelector('output')?.textContent === value, value, { timeout: 1000 });
 const panels = (view = page) => view.locator('.reader-overlay').evaluateAll(elements => elements.map(panel => getComputedStyle(panel).opacity));
 const button = name => page.getByRole('button', { name, exact: true });
-const openControls = () => page.mouse.move(640, 420);
+const openControls = async () => {
+  await page.mouse.move(620, 410);
+  await page.mouse.move(640, 420);
+  await page.waitForFunction(() => Array.from(document.querySelectorAll('.reader-overlay'))
+    .every(panel => getComputedStyle(panel).opacity === '1'), null, { timeout: 1000 });
+};
 const keyboardCases = [
   ['初回表示', () => {}, 'ArrowRight', '004'],
   ['中央をクリックして開閉した後', async () => {
