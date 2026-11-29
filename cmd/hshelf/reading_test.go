@@ -114,7 +114,7 @@ func readingHandler(t *testing.T, root, data string) (http.Handler, *reading.Sto
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { store.Close() })
-	return newHandler(web.Dist, []config.Root{{Name: "Comics", Path: root}}, store), store
+	return newHandler(web.Dist, config.Config{Roots: []config.Root{{Name: "Comics", Path: root}}}, store), store
 }
 
 func putJSON(t *testing.T, h http.Handler, url, body string, wantStatus int) *httptest.ResponseRecorder {

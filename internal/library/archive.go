@@ -27,7 +27,7 @@ func openArchive(root *os.Root, rel string) (*Book, error) {
 			if err != nil {
 				return nil, ErrUnreadable
 			}
-			return &PageSource{ReadCloser: body, ModTime: info.ModTime(), SourceSize: info.Size()}, nil
+			return &PageSource{ReadCloser: body, SourcePath: file.Name(), ModTime: info.ModTime(), SourceSize: info.Size()}, nil
 		}})
 	}
 	slices.SortStableFunc(book.Pages, func(a, b Page) int { return naturalCompare(a.Name, b.Name) })

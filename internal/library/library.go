@@ -146,6 +146,7 @@ func (p Page) Open() (*PageSource, error) {
 
 type PageSource struct {
 	io.ReadCloser
+	SourcePath string
 	ModTime    time.Time
 	SourceSize int64
 }
@@ -182,7 +183,7 @@ func (l Library) OpenBook(id string, direct bool) (*Book, error) {
 			if err != nil {
 				return nil, err
 			}
-			return &PageSource{ReadCloser: file, ModTime: info.ModTime(), SourceSize: info.Size()}, nil
+			return &PageSource{ReadCloser: file, SourcePath: file.Name(), ModTime: info.ModTime(), SourceSize: info.Size()}, nil
 		}})
 	}
 	return book, nil
