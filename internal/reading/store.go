@@ -39,6 +39,12 @@ func Open(dir string) (*Store, error) {
 		return nil, err
 	}
 	dsn := url.URL{Scheme: "file", Path: filepath.ToSlash(filename)}
+	// Online backups hold a read lock in rollback-journal mode. Let a writer
+	// wait briefly for that lock, without changing journal mode or waiting
+	// indefinitely. Set this in the DSN so replacement connections inherit it.
+	query := dsn.Query()
+	query.Set("_pragma", "busy_timeout(5000)")
+	dsn.RawQuery = query.Encode()
 	db, err := sql.Open("sqlite", dsn.String())
 	if err != nil {
 		return nil, err
