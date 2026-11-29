@@ -4,7 +4,7 @@ export type Route =
   | { kind: "roots" }
   | { kind: "shelf"; path: string }
   | { kind: "book"; book: BookRef; from?: number }
-  | { kind: "reader"; book: BookRef; page: number }
+  | { kind: "reader"; book: BookRef; page?: number }
   | { kind: "not-found" };
 
 function parsePage(value: string | null): number | undefined {
@@ -29,8 +29,9 @@ export function parseRoute(url: URL): Route {
   const book: BookRef = url.searchParams.get("images") === "direct" ? { path, images: "direct" } : { path };
   if (view === "book") return { kind: "book", book, from: parsePage(url.searchParams.get("from")) };
   if (view === "read") {
-    const page = parsePage(url.searchParams.get("page"));
-    if (page !== undefined) return { kind: "reader", book, page };
+    const value = url.searchParams.get("page");
+    const page = parsePage(value);
+    if (value === null || page !== undefined) return { kind: "reader", book, page };
   }
   return { kind: "not-found" };
 }
@@ -50,8 +51,8 @@ export function bookHref(book: BookRef, from?: number) {
   return bookRouteHref("book", book, from === undefined ? undefined : { key: "from", index: from });
 }
 
-export function readerHref(book: BookRef, page: number) {
-  return bookRouteHref("read", book, { key: "page", index: page });
+export function readerHref(book: BookRef, page?: number) {
+  return bookRouteHref("read", book, page === undefined ? undefined : { key: "page", index: page });
 }
 
 export function bookAncestors(book: BookRef): NamedPath[] {
