@@ -105,7 +105,7 @@ make test lint
 
 ### ブラウザテスト
 
-Python 3、Pillow 10.1 以上、FFmpeg 6.0 以上を用意し、先に `npm --prefix web/_ui ci` を実行してください。Playwright は合成サンプルと一時データでビルド済みのサーバーを起動します。
+Python 3 と Pillow 10.1 以上を用意し、先に `npm --prefix web/_ui ci` を実行してください。Playwright は合成サンプルと一時データでビルド済みのサーバーを起動します。[動画の合成サンプル](samples/README.md#e2e-video-fixture)はリポジトリにあるため、ブラウザテストに FFmpeg は不要です。
 
 ```sh
 make build
