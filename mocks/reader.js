@@ -9,11 +9,13 @@ function pageGroups(work, spread) {
 
 function reader(work, page) {
   const comic = readable(work);
+  const catalog = theme === 'catalog';
+  const canSwitchMode = comic && !catalog;
   const orientation = matchMedia('(orientation: landscape)');
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let rtl = comic && params.get('dir') === 'rtl';
   let fit = comic && ['single', 'spread'].includes(params.get('mode')) ? params.get('mode') : 'auto';
-  let scrolling = comic && params.get('view') === 'scroll';
+  let scrolling = catalog || (comic && params.get('view') === 'scroll');
   let groups;
   let index;
   let gesture;
@@ -31,7 +33,7 @@ function reader(work, page) {
         ${switcher}
       </div>
       ${comic ? `<div class="reader-controls">
-        <fieldset><legend>表示モード</legend><button type="button" id="flip">ページ切り替え</button><button type="button" id="scroll">横スクロール</button></fieldset>
+        ${canSwitchMode ? '<fieldset><legend>表示モード</legend><button type="button" id="flip">ページ切り替え</button><button type="button" id="scroll">横スクロール</button></fieldset>' : ''}
         <fieldset><legend>綴じ方向</legend><button type="button" id="ltr">左綴じ</button><button type="button" id="rtl">右綴じ</button></fieldset>
         <fieldset id="fit"><legend>ページ配置</legend><button type="button" id="auto">自動</button><button type="button" id="single">1ページ</button><button type="button" id="spread">見開き</button></fieldset>
       </div>` : ''}
@@ -57,55 +59,70 @@ function reader(work, page) {
   function showControls(show, temporary = false) {
     clearTimeout(hideTimer);
     main.toggleAttribute('data-controls', show);
+    if (show) main.removeAttribute('data-key-turn');
     if (show && temporary) hideTimer = setTimeout(() => showControls(false), 2200);
   }
 
+  function dismissForKeyboard() {
+    showControls(false);
+    main.setAttribute('data-key-turn', '');
+    if (document.activeElement?.closest('.reader-overlay')) main.focus({ preventScroll: true });
+  }
+
   function updateStatus() {
-    const active = scrolling ? [page] : groups[index];
-    current.value = `${active.map(pad).join('–')} / ${pad(work.pages)}`;
+    current.value = `${groups[index].map(pad).join('–')} / ${pad(work.pages)}`;
     position.value = page;
     position.setAttribute('aria-valuetext', current.value);
     for (const [i, button] of edges.entries()) {
       const forwards = (i === 1) !== rtl;
-      button.disabled = forwards ? (scrolling ? page === work.pages : index === groups.length - 1) : (scrolling ? page === 1 : index === 0);
+      button.disabled = forwards ? index === groups.length - 1 : index === 0;
       button.setAttribute('aria-label', `${i === 0 ? '左' : '右'}へ送る（${forwards ? '次へ' : '前へ'}）`);
     }
-    const url = link(work, { page, ...(rtl ? { dir: 'rtl' } : {}), ...(fit !== 'auto' ? { mode: fit } : {}), ...(scrolling ? { view: 'scroll' } : {}) });
+    const url = link(work, { page, ...(rtl ? { dir: 'rtl' } : {}), ...(fit !== 'auto' ? { mode: fit } : {}), ...(scrolling && !catalog ? { view: 'scroll' } : {}) });
     if (location.search !== url) history.replaceState(null, '', url);
     syncSwitcher();
   }
 
-  function renderPaged() {
-    const spread = comic && (fit === 'spread' || (fit === 'auto' && orientation.matches));
+  function arrangePages() {
+    const spread = comic && (!scrolling || catalog) && (fit === 'spread' || (fit === 'auto' && orientation.matches));
     groups = pageGroups(work, spread);
     index = groups.findIndex(group => group.includes(page));
+  }
+
+  function groupArtwork(group) {
+    const visual = rtl ? [...group].reverse() : group;
+    return visual.map(number => artwork(work, number)).join('');
+  }
+
+  function renderPaged() {
+    arrangePages();
     const frames = [-1, 0, 1].map(offset => {
       const group = groups[index + offset];
       if (!group) return '';
       const slot = rtl ? -offset : offset;
-      const visual = rtl ? [...group].reverse() : group;
-      return `<div class="page-frame ${group.length === 2 ? 'pair' : ''}" data-slot="${slot}" style="--slot:${slot}" ${offset ? 'aria-hidden="true"' : ''}>${visual.map(number => artwork(work, number)).join('')}</div>`;
+      return `<div class="page-frame ${group.length === 2 ? 'pair' : ''}" data-slot="${slot}" style="--slot:${slot}" ${offset ? 'aria-hidden="true"' : ''}>${groupArtwork(group)}</div>`;
     });
     stage.className = 'reader-stage paged';
     stage.innerHTML = `<div class="page-rail">${frames.join('')}</div>`;
   }
 
   function scrollToPage() {
-    const target = stage.querySelector(`[data-page="${page}"]`);
+    const target = stage.children[index];
     if (!target) return;
     const box = target.getBoundingClientRect();
     stage.scrollLeft += box.left + box.width / 2 - stage.clientWidth / 2;
   }
 
   function renderScroll() {
+    arrangePages();
+    const ratio = group => group.length === 2 || work.wide.includes(group[0]) ? 1.5 : .75;
     stage.className = 'reader-stage scrolling';
     stage.dir = rtl ? 'rtl' : 'ltr';
-    stage.innerHTML = Array.from({ length: work.pages }, (_, index) => {
-      const number = index + 1;
-      return `<div class="scroll-page ${work.wide.includes(number) ? 'wide' : ''}" data-page="${number}">${artwork(work, number)}</div>`;
-    }).join('');
-    stage.style.setProperty('--first-ratio', work.wide.includes(1) ? 1.5 : .75);
-    stage.style.setProperty('--last-ratio', work.wide.includes(work.pages) ? 1.5 : .75);
+    stage.innerHTML = groups.map((group, order) =>
+      `<div class="scroll-page ${group.length === 2 ? 'pair' : ''}" data-order="${order}" style="--ratio:${ratio(group)}">${groupArtwork(group)}</div>`
+    ).join('');
+    stage.style.setProperty('--first-ratio', ratio(groups[0]));
+    stage.style.setProperty('--last-ratio', ratio(groups.at(-1)));
     scrollToPage();
   }
 
@@ -116,8 +133,10 @@ function reader(work, page) {
       renderPaged();
     }
     if (comic) {
-      $('fit').hidden = scrolling;
-      for (const [id, active] of [['ltr', !rtl], ['rtl', rtl], ['auto', fit === 'auto'], ['single', fit === 'single'], ['spread', fit === 'spread'], ['flip', !scrolling], ['scroll', scrolling]]) {
+      $('fit').hidden = scrolling && !catalog;
+      const settings = [['ltr', !rtl], ['rtl', rtl], ['auto', fit === 'auto'], ['single', fit === 'single'], ['spread', fit === 'spread']];
+      if (canSwitchMode) settings.push(['flip', !scrolling], ['scroll', scrolling]);
+      for (const [id, active] of settings) {
         $(id).setAttribute('aria-pressed', String(active));
       }
     }
@@ -134,14 +153,16 @@ function reader(work, page) {
 
   function goTo(next) {
     page = next;
-    if (scrolling) scrollToPage();
-    else renderPaged();
+    if (scrolling) {
+      index = groups.findIndex(group => group.includes(page));
+      scrollToPage();
+    } else renderPaged();
     updateStatus();
   }
 
   function move(step) {
     finishTurn();
-    const next = scrolling ? page + step : groups[index + step]?.[0];
+    const next = groups[index + step]?.[0];
     if (next >= 1 && next <= work.pages) goTo(next);
   }
 
@@ -178,7 +199,8 @@ function reader(work, page) {
     goTo(next);
   });
   if (comic) {
-    for (const id of ['ltr', 'rtl', 'auto', 'single', 'spread', 'flip', 'scroll']) $(id).addEventListener('click', () => {
+    const controls = ['ltr', 'rtl', 'auto', 'single', 'spread', ...(canSwitchMode ? ['flip', 'scroll'] : [])];
+    for (const id of controls) $(id).addEventListener('click', () => {
       finishTurn();
       if (id === 'ltr' || id === 'rtl') rtl = id === 'rtl';
       else if (id === 'flip' || id === 'scroll') scrolling = id === 'scroll';
@@ -247,16 +269,17 @@ function reader(work, page) {
       const box = element.getBoundingClientRect();
       return box.left <= center && center < box.right;
     });
-    const next = Number(visible?.dataset.page);
-    if (next && next !== page) {
-      page = next;
+    const next = Number(visible?.dataset.order);
+    if (Number.isInteger(next) && next !== index) {
+      index = next;
+      page = groups[index][0];
       updateStatus();
     }
   });
   window.addEventListener('resize', () => {
     finishTurn();
-    if (scrolling) scrollToPage();
-    else { renderPaged(); updateStatus(); }
+    if (scrolling && !catalog) scrollToPage();
+    else render();
   });
 
   async function toggleFullscreen() {
@@ -275,9 +298,18 @@ function reader(work, page) {
   document.addEventListener('keydown', event => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.key.toLowerCase() === 'f' && !event.repeat) { toggleFullscreen(); return; }
-    if (event.key === 'Escape' && !document.fullscreenElement) { showControls(true); return; }
-    if (event.target === position || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
+    if (event.key === 'Escape' && !document.fullscreenElement) {
+      if (catalog) dismissForKeyboard();
+      else showControls(true);
+      return;
+    }
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    if (event.target === position) {
+      if (catalog) requestAnimationFrame(dismissForKeyboard);
+      return;
+    }
     event.preventDefault();
+    if (catalog) dismissForKeyboard();
     move((event.key === 'ArrowRight') !== rtl ? 1 : -1);
   });
   render();
