@@ -9,13 +9,15 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src dev vite.config.ts",
-    "test": "vitest run"
+    "lint": "eslint src dev e2e vite.config.ts",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "preact": "^11.2.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@typescript-eslint/parser": "^8.74.0",
     "eslint": "^10.16.0",
     "happy-dom": "^21.0.4",

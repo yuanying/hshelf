@@ -14,4 +14,4 @@ docker build --platform linux/amd64 --target test .
 docker build --platform linux/amd64 -t hshelf:dev .
 ```
 
-`make test lint` は Vite のビルド後に `go test ./...`、`go vet ./...`、`gofmt` の差分、フロントの型チェック（`tsc --noEmit`）、ESLint、Vitest、`node --test .github/release/plan.test.mjs` を確認します。起動確認は [README の手順](README.md#合成サンプルでコンテナを起動する)を使ってください。
+`make test lint` は Vite のビルド後に `go test ./...`、`go vet ./...`、`gofmt` の差分、フロントの型チェック（`tsc --noEmit`）、ESLint、Vitest、`node --test .github/release/plan.test.mjs` を確認します。起動確認は [README の手順](README.md#合成サンプルでコンテナを起動する)を使ってください。リーダーの操作は、合成サンプルを使う [Playwright のテスト](README.md#ブラウザテスト)で確認できます。

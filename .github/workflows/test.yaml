@@ -25,3 +25,31 @@ jobs:
           cache-dependency-path: web/_ui/package-lock.json
       - run: npm --prefix web/_ui ci
       - run: make test lint
+
+  reader-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+          cache: npm
+          cache-dependency-path: web/_ui/package-lock.json
+      - run: npm --prefix web/_ui ci
+      - run: make build
+      - run: npm --prefix web/_ui exec -- playwright install --with-deps --only-shell chromium
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/hshelf-samples"
+          "$RUNNER_TEMP/hshelf-samples/bin/python" -m pip install 'Pillow>=10.1'
+          echo "$RUNNER_TEMP/hshelf-samples/bin" >> "$GITHUB_PATH"
+      - run: npm --prefix web/_ui run test:e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: reader-e2e
+          path: web/_ui/test-results/
+          if-no-files-found: ignore

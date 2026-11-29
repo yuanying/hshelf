@@ -1,5 +1,5 @@
 import type { Plugin } from "vite";
-import { encodeLibraryPath, type Book, type Entry, type Root, type Shelf } from "../src/api.ts";
+import { encodeLibraryPath, type Book, type Entry, type ReadingOverrides, type ReadingState, type Root, type Shelf } from "../src/api.ts";
 
 function item(path: string): Root {
   return { path, name: path.slice(path.lastIndexOf("/") + 1), cover: `/api/cover${encodeLibraryPath(path)}` };
@@ -67,22 +67,80 @@ function artwork({ width, height, label, hue }: Asset): string {
 }
 
 export function fakeLibrary(): Plugin {
+  const overrides = new Map<string, ReadingOverrides>();
+  const positions = new Map<string, NonNullable<ReadingState["position"]>>();
+
+  function readSettings(path: string, query: string): ReadingState {
+    const state: ReadingState = {
+      effective: { direction: "ltr", coverAlone: true },
+      source: { direction: null, coverAlone: null },
+      own: overrides.get(path + query) ?? { direction: null, coverAlone: null },
+      position: positions.get(path) ?? null,
+    };
+    let ancestor = "";
+    const ancestors = path.slice(1).split("/").map(name => ancestor += `/${name}`);
+    if (query) ancestors.push(path + query);
+    for (const key of ancestors) {
+      const value = overrides.get(key);
+      if (value?.direction != null) {
+        state.effective.direction = value.direction;
+        state.source.direction = decodeURIComponent(key === path + query ? path : key);
+      }
+      if (value?.coverAlone != null) {
+        state.effective.coverAlone = value.coverAlone;
+        state.source.coverAlone = decodeURIComponent(key === path + query ? path : key);
+      }
+    }
+    return state;
+  }
+
   return {
     name: "hshelf-fake-library",
     configureServer(server) {
-      server.middlewares.use((request, response, next) => {
+      server.middlewares.use(async (request, response, next) => {
         const url = new URL(request.url ?? "/", "http://localhost");
-        if (request.method !== "GET" || !url.pathname.startsWith("/api/")) return next();
-        const key = url.pathname + url.search;
+        if (!url.pathname.startsWith("/api/")) return next();
+        const [, , endpoint, ...segments] = url.pathname.split("/");
+        const path = `/${segments.join("/")}`;
+        const query = url.search;
+        const key = url.pathname + query;
+        const regularBook = json.has(`/api/books${path}`);
+        const directBook = json.has(`/api/books${path}?images=direct`) || (regularBook && !/\.(cbz|zip)$/i.test(path));
+        const folder = json.has(`/api/entries${path}`);
+        const reading = endpoint === "reading" && (query ? directBook : regularBook || folder);
+        const position = endpoint === "position" && (regularBook || directBook);
+        const send = (status: number, data: unknown) => {
+          response.setHeader("Content-Type", "application/json");
+          response.statusCode = status;
+          response.end(JSON.stringify(data));
+        };
+        if ((reading || position) && request.method === "PUT") {
+          try {
+            let body = "";
+            for await (const chunk of request) body += chunk;
+            const patch = JSON.parse(body);
+            if (position) {
+              positions.set(path, { page: patch.page, updatedAt: new Date().toISOString() });
+              response.statusCode = 204;
+              response.end();
+            } else {
+              overrides.set(path + query, { ...readSettings(path, query).own, ...patch });
+              send(200, readSettings(path, query));
+            }
+          } catch {
+            send(400, { error: "invalid_body" });
+          }
+          return;
+        }
+        if (reading && request.method === "GET") return send(200, readSettings(path, query));
+        if (request.method !== "GET") return send(404, { error: "not_found" });
         const asset = assets.get(key);
         if (asset) {
           response.setHeader("Content-Type", "image/svg+xml");
           response.end(artwork(asset));
           return;
         }
-        response.setHeader("Content-Type", "application/json");
-        response.statusCode = json.has(key) ? 200 : 404;
-        response.end(JSON.stringify(json.get(key) ?? { error: "not_found" }));
+        send(json.has(key) ? 200 : 404, json.get(key) ?? { error: "not_found" });
       });
     },
   };

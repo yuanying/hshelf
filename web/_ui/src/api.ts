@@ -13,6 +13,15 @@ export type BookRef = { path: string; images?: "direct" };
 export type Page = { index: number; name: string; width: number; height: number; image: string; thumb: string };
 export type Book = { path: string; title: string; pages: Page[] };
 
+export type ReadingValues = { direction: "ltr" | "rtl"; coverAlone: boolean };
+export type ReadingOverrides = { [K in keyof ReadingValues]: ReadingValues[K] | null };
+export type ReadingState = {
+  effective: ReadingValues;
+  source: Record<keyof ReadingValues, string | null>;
+  own: ReadingOverrides;
+  position: { page: number; updatedAt: string } | null;
+};
+
 export function isPathSegment(segment: string): boolean {
   return segment !== "" && segment !== "." && segment !== ".." && !segment.includes("/") && !segment.includes("\0");
 }
@@ -71,32 +80,68 @@ function isShelf(value: unknown): value is Shelf {
 
 function isPage(value: unknown): value is Page {
   return isRecord(value) && isCount(value.index) && typeof value.name === "string" &&
-    isCount(value.width) && isCount(value.height) && typeof value.image === "string" && typeof value.thumb === "string";
+    isCount(value.width) && value.width > 0 && isCount(value.height) && value.height > 0 && typeof value.image === "string" && typeof value.thumb === "string";
 }
 
 function isBook(value: unknown): value is Book {
   return isRecord(value) && isPath(value.path) && typeof value.title === "string" && isListOf(value.pages, isPage);
 }
 
-async function get<T>(url: string, accepts: (value: unknown) => value is T, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(url, { signal });
+function isDirection(value: unknown): value is ReadingValues["direction"] {
+  return value === "ltr" || value === "rtl";
+}
+
+function isReadingState(value: unknown): value is ReadingState {
+  if (!isRecord(value)) return false;
+  const { effective, source, own, position } = value;
+  return isRecord(effective) && isDirection(effective.direction) && typeof effective.coverAlone === "boolean" &&
+    isRecord(source) && (source.direction === null || isPath(source.direction)) &&
+    (source.coverAlone === null || isPath(source.coverAlone)) &&
+    isRecord(own) && (own.direction === null || isDirection(own.direction)) &&
+    (own.coverAlone === null || typeof own.coverAlone === "boolean") &&
+    (position === null || (isRecord(position) && isCount(position.page) && typeof position.updatedAt === "string"));
+}
+
+function targetUrl(endpoint: string, { path, images }: BookRef) {
+  return `/api/${endpoint}${encodeLibraryPath(path)}${images ? "?images=direct" : ""}`;
+}
+
+async function request(url: string, options?: RequestInit) {
+  const response = await fetch(url, options);
   if (!response.ok) throw new ApiError(response.status);
+  return response;
+}
+
+async function readJSON<T>(url: string, accepts: (value: unknown) => value is T, options?: RequestInit): Promise<T> {
+  const response = await request(url, options);
   const value: unknown = await response.json();
   if (!accepts(value)) throw new Error(`Invalid API response: ${url}`);
   return value;
 }
 
+function putJSON(data: object): RequestInit {
+  return { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) };
+}
+
 export const api = {
   async roots(signal?: AbortSignal) {
-    const result = await get("/api/roots", (value): value is { roots: Root[] } =>
-      isRecord(value) && isListOf(value.roots, isRoot), signal);
+    const result = await readJSON("/api/roots", (value): value is { roots: Root[] } =>
+      isRecord(value) && isListOf(value.roots, isRoot), { signal });
     return result.roots;
   },
   entries(path: string, signal?: AbortSignal) {
-    return get(`/api/entries${encodeLibraryPath(path)}`, isShelf, signal);
+    return readJSON(targetUrl("entries", { path }), isShelf, { signal });
   },
   book(book: BookRef, signal?: AbortSignal) {
-    const query = book.images ? "?images=direct" : "";
-    return get(`/api/books${encodeLibraryPath(book.path)}${query}`, isBook, signal);
+    return readJSON(targetUrl("books", book), isBook, { signal });
+  },
+  reading(target: BookRef, signal?: AbortSignal) {
+    return readJSON(targetUrl("reading", target), isReadingState, { signal });
+  },
+  setReading(target: BookRef, overrides: Partial<ReadingOverrides>) {
+    return readJSON(targetUrl("reading", target), isReadingState, putJSON(overrides));
+  },
+  async setPosition(path: string, page: number) {
+    await request(targetUrl("position", { path }), { ...putJSON({ page }), keepalive: true });
   },
 };

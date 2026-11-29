@@ -1,5 +1,6 @@
-import { useCallback } from "preact/hooks";
+import { useCallback, useState } from "preact/hooks";
 import { api, type Entry, type Root } from "./api";
+import { ReadingDialog } from "./reading-dialog";
 import { bookHref, shelfHref } from "./routes";
 import { Artwork, Breadcrumbs, Link, RequestMessage, useRequest } from "./ui";
 
@@ -37,11 +38,16 @@ function Card({ item }: { item: Root | Entry }) {
   return <li>{unreadable ? <div className="tile">{contents}</div> : <Link className="tile" href={href}>{contents}</Link>}</li>;
 }
 
-function ShelfHeader({ title, section, count }: { title: string; section: string; count?: number }) {
+function ShelfHeader({ title, section, count, onSettings }: {
+  title: string; section: string; count?: number; onSettings?: () => void;
+}) {
   return (
     <header>
       <p className="eyebrow">Library index</p>
-      <h1>{title}</h1>
+      <div className="shelf-heading">
+        <h1>{title}</h1>
+        {onSettings && <button type="button" className="action" onClick={onSettings}>このフォルダ以下の読み方</button>}
+      </div>
       <div className="grid-head">
         <h2>{section}</h2>
         {count !== undefined && <span>{count} 項目</span>}
@@ -51,6 +57,7 @@ function ShelfHeader({ title, section, count }: { title: string; section: string
 }
 
 function Folder({ path }: { path: string }) {
+  const [settings, setSettings] = useState(false);
   const state = useRequest(useCallback(signal => api.entries(path, signal), [path]));
   if (state.kind !== "ready") {
     return <><ShelfHeader title={path.split("/").at(-1) ?? path} section="フォルダの中身" /><RequestMessage state={state} label="フォルダ" /></>;
@@ -61,7 +68,8 @@ function Folder({ path }: { path: string }) {
   return (
     <>
       <Breadcrumbs parents={breadcrumbs.slice(0, -1)} current={title} />
-      <ShelfHeader title={title} section="フォルダの中身" count={entries.length} />
+      <ShelfHeader title={title} section="フォルダの中身" count={entries.length} onSettings={() => setSettings(true)} />
+      {settings && <ReadingDialog target={{ path }} title={title} scope="folder" onClose={() => setSettings(false)} />}
       {entries.length > 0
         ? <ul className="shelf-grid" role="list" aria-label="フォルダの中身">{entries.map(entry => <Card key={entry.path} item={entry} />)}</ul>
         : <p className="notice">表示できるフォルダや本がありません。</p>}

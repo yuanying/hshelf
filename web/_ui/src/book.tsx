@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef } from "preact/hooks";
 import { api, type Book, type BookRef } from "./api";
-import { bookAncestors, bookHref, readerHref, shelfHref, type Route } from "./routes";
+import { readBookSettings } from "./book-reading";
+import { bookAncestors, readerHref, shelfHref, type Route } from "./routes";
 import { Artwork, Breadcrumbs, Link, RequestMessage, useRequest } from "./ui";
 
 function pageNumber(index: number) {
@@ -9,8 +10,12 @@ function pageNumber(index: number) {
 
 function PageList({ book, bookRef, from }: { book: Book; bookRef: BookRef; from?: number }) {
   const previous = useRef<HTMLAnchorElement>(null);
+  const { path, images } = bookRef;
+  const reading = useRequest(useCallback(signal => readBookSettings({ path, images }, signal), [path, images]));
+  const saved = reading.kind === "ready" ? reading.value.state.position?.page : undefined;
+  const markedPage = from ?? saved;
   useLayoutEffect(() => {
-    previous.current?.scrollIntoView({ block: "center" });
+    if (from !== undefined) previous.current?.scrollIntoView({ block: "center" });
   }, [book, from]);
 
   const parents = bookAncestors(bookRef);
@@ -29,14 +34,15 @@ function PageList({ book, bookRef, from }: { book: Book; bookRef: BookRef; from?
           </div>
           <div className="page-actions">
             <Link className="action" href={parent ? shelfHref(parent.path) : "/"}>作品一覧</Link>
-            {first && <Link className="action primary" href={readerHref(bookRef, first.index)}>最初から読む</Link>}
+            {saved !== undefined && first && <Link className="action primary" href={readerHref(bookRef)}>続きから読む</Link>}
+            {first && <Link className={saved === undefined ? "action primary" : "action"} href={readerHref(bookRef, first.index)}>最初から読む</Link>}
           </div>
         </div>
       </header>
       {book.pages.length > 0 ? (
         <ol className="thumb-grid" role="list" aria-label="ページ一覧">
           {book.pages.map(page => {
-            const current = page.index === from;
+            const current = page.index === markedPage;
             const wide = page.width > page.height;
             const number = pageNumber(page.index);
             return (
@@ -60,22 +66,11 @@ function PageList({ book, bookRef, from }: { book: Book; bookRef: BookRef; from?
   );
 }
 
-export function BookScreen({ route }: { route: Extract<Route, { kind: "book" | "reader" }> }) {
+export function BookScreen({ route }: { route: Extract<Route, { kind: "book" }> }) {
   const { path, images } = route.book;
   const state = useRequest(useCallback(signal => api.book({ path, images }, signal), [path, images]));
   if (state.kind !== "ready") {
-    return <div className="page-head"><h1>{route.kind === "book" ? "ページ一覧" : "リーダー"}</h1><RequestMessage state={state} label="本" /></div>;
+    return <div className="page-head"><h1>ページ一覧</h1><RequestMessage state={state} label="本" /></div>;
   }
-  const book = state.value;
-  if (route.kind === "book") return <PageList book={book} bookRef={route.book} from={route.from} />;
-
-  const page = book.pages.find(page => page.index === route.page);
-  return (
-    <>
-      <Breadcrumbs parents={bookAncestors(route.book)} current={book.title} />
-      <h1>リーダー</h1>
-      <p>{page ? `ページ ${pageNumber(page.index)}。リーダーは準備中です。` : "ページが見つかりません。"}</p>
-      <Link className="action" href={bookHref(route.book, page?.index)}>← ページ一覧</Link>
-    </>
-  );
+  return <PageList book={state.value} bookRef={route.book} from={route.from} />;
 }
