@@ -12,7 +12,7 @@ COPY webpack.config.js ./
 COPY app/client app/client
 RUN npm run build
 
-FROM ruby:4.0.9-alpine3.24 AS base
+FROM ruby:4.0.10-alpine3.24 AS base
 
 # Alpine splits the coders out of imagemagick; PNG and GIF come with it.
 # eventmachine, under thin, links against libstdc++.
