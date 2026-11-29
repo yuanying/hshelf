@@ -7,18 +7,18 @@ function pageGroups(work, spread) {
   return groups;
 }
 
-async function reader(work, page) {
+async function reader(work, page, reading) {
   const comic = readable(work);
   const catalog = theme === 'catalog';
   const layoutPages = catalog ? (await import('./c/layout.mjs')).layoutPages : null;
-  let start = params.get('shift') === '1' ? 2 : 1;
+  let start = 1;
   let atEnd = catalog && page === work.pages && params.get('end') === '1';
   const shelfLink = link(works.find(entry => entry.id === work.parent));
-  const listLink = () => link(work, { from: page, ...(rtl ? { dir: 'rtl' } : {}), ...(start === 2 ? { shift: '1' } : {}) });
+  const listLink = () => link(work, { from: page });
   const canSwitchMode = comic && !catalog;
   const orientation = matchMedia('(orientation: landscape)');
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  let rtl = comic && params.get('dir') === 'rtl';
+  let rtl = !catalog && comic && params.get('dir') === 'rtl';
   let fit = comic && ['single', 'spread'].includes(params.get('mode')) ? params.get('mode') : 'auto';
   let scrolling = catalog || (comic && params.get('view') === 'scroll');
   let groups;
@@ -30,18 +30,18 @@ async function reader(work, page) {
   main.classList.add('reader');
   main.innerHTML = `
     <section class="reader-stage" aria-label="ページ表示"></section>
-    ${catalog ? `<a class="action secondary reader-back" data-page-list href="${listLink()}">← ページ一覧</a>` : ''}
     <header class="reader-overlay reader-top">
       <div class="reader-bar">
         <h1>${work.title}</h1>
+        ${catalog ? `<a class="action secondary reader-back" data-page-list href="${listLink()}">← ページ一覧</a>` : ''}
         <a class="action secondary" href="${catalog ? shelfLink : link(work)}">${catalog ? '作品一覧' : '画像一覧'}</a>
         <button class="reader-button" type="button" id="fullscreen" hidden>フルスクリーン</button>
         ${switcher}
       </div>
-      ${comic ? `<div class="reader-controls">
+      ${comic || catalog ? `<div class="reader-controls">
         ${canSwitchMode ? '<fieldset><legend>表示モード</legend><button type="button" id="flip">ページ切り替え</button><button type="button" id="scroll">横スクロール</button></fieldset>' : ''}
-        <fieldset><legend>綴じ方向</legend><button type="button" id="ltr">左綴じ</button><button type="button" id="rtl">右綴じ</button></fieldset>
-        ${catalog ? '<fieldset><legend>見開き</legend><button type="button" id="shift">1ページずらす</button></fieldset>' : '<fieldset id="fit"><legend>ページ配置</legend><button type="button" id="auto">自動</button><button type="button" id="single">1ページ</button><button type="button" id="spread">見開き</button></fieldset>'}
+        <fieldset><legend>${catalog ? 'この本の綴じ方向' : '綴じ方向'}</legend><button type="button" id="ltr">左綴じ</button><button type="button" id="rtl">右綴じ</button></fieldset>
+        ${catalog ? `${comic ? '<fieldset><legend>この本の見開き</legend><button type="button" id="shift">1ページずらす</button></fieldset>' : ''}<button class="reader-button" type="button" id="reading-settings">この本の読み方</button>` : '<fieldset id="fit"><legend>ページ配置</legend><button type="button" id="auto">自動</button><button type="button" id="single">1ページ</button><button type="button" id="spread">見開き</button></fieldset>'}
       </div>` : ''}
     </header>
     <footer class="reader-overlay reader-bottom">
@@ -89,12 +89,10 @@ async function reader(work, page) {
       button.setAttribute('aria-label', `${i === 0 ? '左' : '右'}へ送る（${forwards ? '次へ' : '前へ'}）`);
     }
     if (catalog) {
-      const units = scrollUnits();
-      for (const [i, unit] of Array.from(units).entries()) unit.toggleAttribute('data-active', i === index);
-      units[groups.length].inert = !atEnd;
+      scrollUnits()[groups.length].inert = !atEnd;
       for (const anchor of main.querySelectorAll('[data-page-list]')) anchor.href = listLink();
     }
-    const url = link(work, { page, ...(rtl ? { dir: 'rtl' } : {}), ...(catalog && start === 2 ? { shift: '1' } : {}), ...(atEnd ? { end: '1' } : {}), ...(!catalog && fit !== 'auto' ? { mode: fit } : {}), ...(scrolling && !catalog ? { view: 'scroll' } : {}) });
+    const url = link(work, { page, ...(!catalog && rtl ? { dir: 'rtl' } : {}), ...(atEnd ? { end: '1' } : {}), ...(!catalog && fit !== 'auto' ? { mode: fit } : {}), ...(scrolling && !catalog ? { view: 'scroll' } : {}) });
     if (location.search !== url) history.replaceState(null, '', url);
     syncSwitcher();
   }
@@ -175,15 +173,21 @@ async function reader(work, page) {
   }
 
   function render() {
+    if (reading) {
+      const { direction, cover } = reading.resolve(work);
+      rtl = direction.value === 'rtl';
+      start = cover.value === 'paired' ? 2 : 1;
+    }
     if (scrolling) renderScroll();
     else {
       stage.removeAttribute('dir');
       renderPaged();
     }
-    if (comic) {
+    if (comic || catalog) {
       const settings = [['ltr', !rtl], ['rtl', rtl]];
-      if (catalog) settings.push(['shift', start === 2]);
-      else {
+      if (catalog) {
+        if (comic) settings.push(['shift', start === 2]);
+      } else {
         $('fit').hidden = scrolling;
         settings.push(['auto', fit === 'auto'], ['single', fit === 'single'], ['spread', fit === 'spread']);
         if (canSwitchMode) settings.push(['flip', !scrolling], ['scroll', scrolling]);
@@ -259,12 +263,24 @@ async function reader(work, page) {
     finishTurn();
     goTo(next);
   });
-  if (comic) {
-    const controls = catalog ? ['ltr', 'rtl', 'shift'] : ['ltr', 'rtl', 'auto', 'single', 'spread', 'flip', 'scroll'];
+  if (reading) {
+    $('reading-settings').addEventListener('click', () => {
+      showControls(true);
+      reading.open(work, render);
+    });
+    for (const direction of ['ltr', 'rtl']) $(direction).addEventListener('click', () => {
+      reading.save(work, { direction });
+      render();
+    });
+    $('shift')?.addEventListener('click', () => {
+      reading.save(work, { cover: start === 1 ? 'paired' : 'alone' });
+      render();
+    });
+  } else if (comic) {
+    const controls = ['ltr', 'rtl', 'auto', 'single', 'spread', 'flip', 'scroll'];
     for (const id of controls) $(id).addEventListener('click', () => {
       finishTurn();
       if (id === 'ltr' || id === 'rtl') rtl = id === 'rtl';
-      else if (id === 'shift') start = start === 1 ? 2 : 1;
       else if (id === 'flip' || id === 'scroll') scrolling = id === 'scroll';
       else fit = id;
       render();
@@ -360,7 +376,7 @@ async function reader(work, page) {
     if (catalog && !document.fullscreenElement) dismissForKeyboard();
   });
   document.addEventListener('keydown', event => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if ((catalog && main.querySelector('dialog[open]')) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.key.toLowerCase() === 'f' && !event.repeat) { toggleFullscreen(); return; }
     if (event.key === 'Escape') {
       if (catalog) {

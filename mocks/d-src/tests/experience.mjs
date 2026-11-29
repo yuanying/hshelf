@@ -64,6 +64,7 @@ try {
       await tablet.locator('output').waitFor({ timeout: 1600 });
       await tablet.touchscreen.tap(410, 580);
       assert.deepEqual(await panels(tablet), ['1', '1']);
+      if (variant === 'c') await tablet.getByRole('button', { name: '右綴じ', exact: true }).tap();
       await tablet.touchscreen.tap(410, 580);
       await tablet.keyboard.press('ArrowLeft');
       assert.deepEqual(await panels(tablet), ['0', '0']);

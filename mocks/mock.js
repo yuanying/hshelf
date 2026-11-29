@@ -59,10 +59,11 @@ function breadcrumb() {
 function shelf() {
   const entries = works.filter(work => work.parent === item?.id);
   const spotlight = !item && theme === 'night' ? works[0] : null;
+  const catalog = theme === 'catalog';
   const cards = entries.map(work => `<li><a class="tile" href="${link(work)}">
     ${artwork(work)}
     <span class="tile-info"><strong>${work.title}</strong><span class="tile-meta">${badge(work)} <span>${work.pages ? `${work.pages} ページ` : `${works.filter(child => child.parent === work.id).length} 項目`}</span></span></span>
-  </a></li>`).join('');
+  </a>${catalog ? `<button class="action secondary" data-reading="${work.id}" aria-label="${work.title}の読み方">読み方</button>` : ''}</li>`).join('');
   const sidebar = theme === 'catalog' ? `<nav class="shelf-sidebar" aria-label="ルート">
     <p class="eyebrow">LIBRARY ROOTS</p>
     ${roots.map(root => `<a href="${link(root)}"${root === trail[0] ? ' aria-current="location"' : ''}>${root.title}</a>`).join('')}
@@ -71,6 +72,7 @@ function shelf() {
   <div class="shelf-layout">${sidebar}<section>
     <header class="shelf-heading">
       <div><p class="eyebrow">${theme === 'night' ? 'THE READING ROOM' : theme === 'day' ? 'THE BOOKSHELF' : 'LIBRARY INDEX'}</p><h1>${item?.title ?? '本棚'}</h1></div>
+      ${catalog ? `<button class="action secondary" data-reading="${item.id}">このフォルダ以下の読み方</button>` : ''}
       ${spotlight ? `<a class="action" href="${link(spotlight, { page: 1 })}">${spotlight.title}を読む <span aria-hidden="true">↗</span></a>` : ''}
     </header>
     <div class="grid-head"><h2>${item ? 'フォルダの中身' : 'コレクション'}</h2><span>${entries.length} 項目</span></div>
@@ -82,17 +84,14 @@ function thumbs() {
   main.classList.add('thumb-view');
   const catalog = theme === 'catalog';
   const previous = catalog ? Number(params.get('from')) : 0;
-  const settings = catalog ? {
-    ...(params.get('dir') === 'rtl' ? { dir: 'rtl' } : {}),
-    ...(params.get('shift') === '1' ? { shift: '1' } : {}),
-  } : {};
   return `<div class="thumb-head">${breadcrumb()}
     <header class="view-head">
       <div><p class="eyebrow">${item.title}</p><h1>${catalog ? 'ページ一覧' : '画像一覧'}</h1>
       <p>${badge(item)} <span>${item.pages} ${readable(item) ? 'ページ' : '枚'}</span></p></div>
       <div class="thumb-actions">
-        ${catalog ? `<a class="action secondary" href="${link(trail.at(-2))}">作品一覧</a>` : ''}
-        <a class="action" href="${link(item, { ...settings, page: 1 })}">${readable(item) ? '最初から読む' : '最初の画像を拡大'} <span aria-hidden="true">↗</span></a>
+        ${catalog ? `<a class="action secondary" href="${link(trail.at(-2))}">作品一覧</a>
+        <button class="action secondary" data-reading="${item.id}">この本の読み方</button>` : ''}
+        <a class="action" href="${link(item, { page: 1 })}">${readable(item) ? '最初から読む' : '最初の画像を拡大'} <span aria-hidden="true">↗</span></a>
       </div>
     </header>
   </div>
@@ -100,7 +99,7 @@ function thumbs() {
     const page = index + 1;
     const wide = item.wide.includes(page);
     return `<li class="${wide ? 'thumb-wide' : ''}">
-      <a class="thumb" href="${link(item, { ...settings, page })}" aria-label="ページ ${pad(page)}${wide ? '、横長' : ''}"${previous === page ? ' aria-current="true"' : ''}>
+      <a class="thumb" href="${link(item, { page })}" aria-label="ページ ${pad(page)}${wide ? '、横長' : ''}"${previous === page ? ' aria-current="true"' : ''}>
         ${artwork(item, page)}
         ${previous === page ? '<span class="thumb-caption">直前のページ</span>' : wide ? '<span class="thumb-caption" aria-hidden="true">横長</span>' : ''}
       </a>
@@ -116,12 +115,22 @@ function syncSwitcher() {
   }
 }
 
-const page = Number(params.get('page'));
-if (item?.pages && Number.isInteger(page) && page >= 1 && page <= item.pages) reader(item, page);
-else {
-  main.innerHTML = item?.pages ? thumbs() : shelf();
-  const previous = main.querySelector('.thumb[aria-current]');
-  if (previous) requestAnimationFrame(() => previous.scrollIntoView({ block: 'center' }));
-  syncSwitcher();
+async function init() {
+  const reading = theme === 'catalog' ? (await import('./c/reading.mjs')).createReadingSettings(main, works) : null;
+  const page = Number(params.get('page'));
+  if (item?.pages && Number.isInteger(page) && page >= 1 && page <= item.pages) {
+    await reader(item, page, reading);
+  } else {
+    main.innerHTML = item?.pages ? thumbs() : shelf();
+    const previous = main.querySelector('.thumb[aria-current]');
+    if (previous) requestAnimationFrame(() => previous.scrollIntoView({ block: 'center' }));
+    if (reading) {
+      for (const button of main.querySelectorAll('[data-reading]')) {
+        button.addEventListener('click', () => reading.open(works.find(work => work.id === button.dataset.reading)));
+      }
+    }
+    syncSwitcher();
+  }
+  if (item) document.title = `${item.title} | ${document.title}`;
 }
-if (item) document.title = `${item.title} | ${document.title}`;
+init();
