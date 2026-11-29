@@ -18,6 +18,7 @@ import (
 	"strings"
 
 	"github.com/yuanying/hshelf/internal/library"
+	"github.com/yuanying/hshelf/internal/reading"
 	_ "golang.org/x/image/webp"
 )
 
@@ -45,6 +46,7 @@ type bookPage struct {
 
 type libraryAPI struct {
 	library.Library
+	reading *reading.Store
 }
 
 func (api libraryAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -63,7 +65,7 @@ func (api libraryAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	route, tail, _ := strings.Cut(apiPath, "/")
 	index := 0
 	switch route {
-	case "entries", "books":
+	case "entries", "books", "reading", "position":
 	case "pages":
 		tail, index, ok = splitPagePath(tail)
 		if !ok {
@@ -77,6 +79,14 @@ func (api libraryAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	id, ok := decodeID(tail)
 	if !ok {
 		apiError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	switch route {
+	case "reading":
+		api.serveReading(w, r, id)
+		return
+	case "position":
+		api.servePosition(w, r, id)
 		return
 	}
 	if !allowRead(w, r) {
