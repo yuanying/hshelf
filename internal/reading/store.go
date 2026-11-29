@@ -68,45 +68,26 @@ func migrate(db *sql.DB) error {
 	}
 	switch version {
 	case 0:
-		_, err = tx.ExecContext(ctx, `
+		if _, err := tx.ExecContext(ctx, `
 			CREATE TABLE reading_positions (
 				path TEXT PRIMARY KEY NOT NULL,
 				page INTEGER NOT NULL CHECK (page >= 0),
 				updated_at INTEGER NOT NULL
-			)
-		`)
-	case 1:
-		_, err = tx.ExecContext(ctx, `ALTER TABLE reading_settings RENAME TO reading_settings_v1`)
-	case 2:
-		return tx.Commit()
-	default:
-		return fmt.Errorf("unsupported schema version %d", version)
-	}
-	if err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, `
-		CREATE TABLE reading_settings (
-			path TEXT NOT NULL,
-			direct_images INTEGER NOT NULL CHECK (direct_images IN (0, 1)),
-			direction TEXT CHECK (direction IN ('ltr', 'rtl')),
-			cover_alone INTEGER CHECK (cover_alone IN (0, 1)),
-			PRIMARY KEY (path, direct_images)
-		)
-	`); err != nil {
-		return err
-	}
-	if version == 1 {
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO reading_settings (path, direct_images, direction, cover_alone)
-			SELECT path, 0, direction, cover_alone FROM reading_settings_v1;
-			DROP TABLE reading_settings_v1;
+			);
+			CREATE TABLE reading_settings (
+				path TEXT NOT NULL,
+				direct_images INTEGER NOT NULL CHECK (direct_images IN (0, 1)),
+				direction TEXT CHECK (direction IN ('ltr', 'rtl')),
+				cover_alone INTEGER CHECK (cover_alone IN (0, 1)),
+				PRIMARY KEY (path, direct_images)
+			);
+			PRAGMA user_version = 1;
 		`); err != nil {
 			return err
 		}
-	}
-	if _, err := tx.ExecContext(ctx, `PRAGMA user_version = 2`); err != nil {
-		return err
+	case 1:
+	default:
+		return fmt.Errorf("unsupported schema version %d", version)
 	}
 	return tx.Commit()
 }
