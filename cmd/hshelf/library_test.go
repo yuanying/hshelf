@@ -21,7 +21,7 @@ import (
 )
 
 func TestLibraryRootsUseConfiguredNamesAsIDs(t *testing.T) {
-	h := newHandler(web.Dist, config.Config{Roots: []config.Root{{Name: "A+B", Path: t.TempDir()}, {Name: "別の棚", Path: t.TempDir()}}})
+	h := newHandler(web.Dist, config.Config{Roots: []config.Root{{Name: "A+B", Path: t.TempDir()}, {Name: "別の棚", Path: t.TempDir()}}}, nil)
 	assertJSON(t, get(t, h, "/api/roots", nil), http.StatusOK, `{
 		"roots": [
 			{"name":"A+B","path":"/A+B","cover":"/api/cover/A%2BB"},
@@ -40,7 +40,7 @@ func TestEntriesGroupFoldersBeforeNaturallySortedBooks(t *testing.T) {
 	writeFile(t, root, "series/b2/.hidden/inside.png", page)
 	writeFile(t, root, "series/.hidden/p1.png", page)
 	writeFile(t, root, "series/note.txt", nil)
-	h := newHandler(web.Dist, config.Config{Roots: []config.Root{{Name: "Comics", Path: root}}})
+	h := newHandler(web.Dist, config.Config{Roots: []config.Root{{Name: "Comics", Path: root}}}, nil)
 	assertJSON(t, get(t, h, "/api/entries/Comics/series", nil), http.StatusOK, `{
 		"path":"/Comics/series",
 		"breadcrumbs":[{"name":"Comics","path":"/Comics"},{"name":"series","path":"/Comics/series"}],
@@ -57,7 +57,7 @@ func TestBrokenArchiveDoesNotHideReadableBooks(t *testing.T) {
 	root := t.TempDir()
 	writeFile(t, root, "broken.cbz", []byte("not a ZIP"))
 	writeZIP(t, root, "readable.ZIP", []string{"chapter1/p1.png", "notes.txt"}, pngPage(t))
-	h := newHandler(web.Dist, config.Config{Roots: []config.Root{{Name: "Comics", Path: root}}})
+	h := newHandler(web.Dist, config.Config{Roots: []config.Root{{Name: "Comics", Path: root}}}, nil)
 	assertJSON(t, get(t, h, "/api/entries/Comics", nil), http.StatusOK, `{
 		"path":"/Comics","breadcrumbs":[{"name":"Comics","path":"/Comics"}],
 		"entries":[
@@ -70,7 +70,7 @@ func TestBrokenArchiveDoesNotHideReadableBooks(t *testing.T) {
 func TestImageOnlyRootCanBeOpenedFromItsShelf(t *testing.T) {
 	root := t.TempDir()
 	writeFile(t, root, "p1.png", pngPage(t))
-	h := newHandler(web.Dist, config.Config{Roots: []config.Root{{Name: "Comics", Path: root}}})
+	h := newHandler(web.Dist, config.Config{Roots: []config.Root{{Name: "Comics", Path: root}}}, nil)
 	assertJSON(t, get(t, h, "/api/entries/Comics", nil), http.StatusOK, `{
 		"path":"/Comics","breadcrumbs":[{"name":"Comics","path":"/Comics"}],
 		"entries":[{"kind":"folder-images","name":"このフォルダの画像","path":"/Comics","pageCount":1,"cover":"/api/cover/Comics"}]
@@ -88,7 +88,7 @@ func TestMixedFolderDirectBookIncludesOnlyItsOwnImages(t *testing.T) {
 	writeFile(t, root, "A+B #1/p1.png", page)
 	writeFile(t, root, "A+B #1/child/p2.png", page)
 	writeFile(t, root, "A+B #1/nested/subfolder/notes.txt", nil)
-	h := newHandler(web.Dist, config.Config{Roots: []config.Root{{Name: "Comics", Path: root}}})
+	h := newHandler(web.Dist, config.Config{Roots: []config.Root{{Name: "Comics", Path: root}}}, nil)
 	assertJSON(t, get(t, h, "/api/entries/Comics/A%2BB%20%231", nil), http.StatusOK, `{
 		"path":"/Comics/A+B #1",
 		"breadcrumbs":[{"name":"Comics","path":"/Comics"},{"name":"A+B #1","path":"/Comics/A+B #1"}],
@@ -115,7 +115,7 @@ func TestBookFolderOrdersImagePagesNaturally(t *testing.T) {
 	for _, name := range []string{"p10.png", "p2.png", "p1.png", ".hidden.png", "notes.txt"} {
 		writeFile(t, root, "Book/"+name, page)
 	}
-	h := newHandler(web.Dist, config.Config{Roots: []config.Root{{Name: "Comics", Path: root}}})
+	h := newHandler(web.Dist, config.Config{Roots: []config.Root{{Name: "Comics", Path: root}}}, nil)
 	assertJSON(t, get(t, h, "/api/books/Comics/Book", nil), http.StatusOK, `{
 		"path":"/Comics/Book","title":"Book","pages":[
 			{"index":0,"name":"p1.png","width":2,"height":3,"image":"/api/pages/Comics/Book/0","thumb":"/api/thumbs/Comics/Book/0"},
@@ -130,7 +130,7 @@ func TestArchiveFlattensVisibleImagesAcrossChaptersInNaturalOrder(t *testing.T) 
 	writeZIP(t, root, "Chapters.cbz", []string{
 		"chapter10/p1.png", "chapter2/p10.png", "chapter2/p2.png", "chapter1/.extras/page.png", "chapter1/notes.txt",
 	}, pngPage(t))
-	h := newHandler(web.Dist, config.Config{Roots: []config.Root{{Name: "Comics", Path: root}}})
+	h := newHandler(web.Dist, config.Config{Roots: []config.Root{{Name: "Comics", Path: root}}}, nil)
 	w := get(t, h, "/api/books/Comics/Chapters.cbz", nil)
 	var book struct {
 		Pages []struct{ Name string }
@@ -154,7 +154,7 @@ func TestWebPBookReportsImageDimensions(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFile(t, root, "Book/p1.webp", page)
-	h := newHandler(web.Dist, config.Config{Roots: []config.Root{{Name: "Comics", Path: root}}})
+	h := newHandler(web.Dist, config.Config{Roots: []config.Root{{Name: "Comics", Path: root}}}, nil)
 	assertJSON(t, get(t, h, "/api/books/Comics/Book", nil), http.StatusOK, `{
 		"path":"/Comics/Book","title":"Book","pages":[
 			{"index":0,"name":"p1.webp","width":2,"height":2,"image":"/api/pages/Comics/Book/0","thumb":"/api/thumbs/Comics/Book/0"}
@@ -170,7 +170,7 @@ func TestArchivePageSupportsRangeAndRevalidation(t *testing.T) {
 	if err := os.Chtimes(filepath.Join(root, "Book.cbz"), mtime, mtime); err != nil {
 		t.Fatal(err)
 	}
-	h := newHandler(web.Dist, config.Config{Roots: []config.Root{{Name: "Comics", Path: root}}})
+	h := newHandler(web.Dist, config.Config{Roots: []config.Root{{Name: "Comics", Path: root}}}, nil)
 	url := "/api/pages/Comics/Book.cbz/0"
 	w := get(t, h, url, http.Header{"Range": {"bytes=1-4"}})
 	if w.Code != http.StatusPartialContent || !bytes.Equal(w.Body.Bytes(), page[1:5]) {
@@ -203,7 +203,7 @@ func TestLibraryAPIRejectsPathsOutsideTheNamedRoot(t *testing.T) {
 	if err := os.Symlink("../../other/p1.png", filepath.Join(root, "Book", "p0.png")); err != nil {
 		t.Fatal(err)
 	}
-	h := newHandler(web.Dist, config.Config{Roots: []config.Root{{Name: "Comics", Path: root}}})
+	h := newHandler(web.Dist, config.Config{Roots: []config.Root{{Name: "Comics", Path: root}}}, nil)
 	for _, url := range []string{
 		"/api/entries/Comics/../other", "/api/books/Comics/%2e%2e/other", "/api/entries/Comics//other", "/api/entries/Comics/%2Fother",
 		"/api/entries/Comics/other", "/api/pages/Comics/other/0", "/api/pages/Comics/Book/1",

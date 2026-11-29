@@ -8,9 +8,10 @@ import (
 
 	"github.com/yuanying/hshelf/internal/config"
 	"github.com/yuanying/hshelf/internal/library"
+	"github.com/yuanying/hshelf/internal/reading"
 )
 
-func newHandler(dist fs.FS, cfg config.Config) http.Handler {
+func newHandler(dist fs.FS, cfg config.Config, state *reading.Store) http.Handler {
 	static := http.FileServerFS(dist)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
@@ -31,7 +32,11 @@ func newHandler(dist fs.FS, cfg config.Config) http.Handler {
 		req.URL.Path = name
 		static.ServeHTTP(w, req)
 	})
-	api := libraryAPI{Library: library.New(cfg.Roots), previews: newPreviewCache(cfg.Cache)}
+	api := libraryAPI{
+		Library:  library.New(cfg.Roots),
+		previews: newPreviewCache(cfg.Cache),
+		reading:  state,
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api" || strings.HasPrefix(r.URL.Path, "/api/") {
 			api.ServeHTTP(w, r)

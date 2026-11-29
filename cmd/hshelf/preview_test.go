@@ -155,7 +155,7 @@ func TestThumbRejectsACorruptImage(t *testing.T) {
 }
 
 func previewHandler(root, cache string) http.Handler {
-	return newHandler(web.Dist, config.Config{Roots: []config.Root{{Name: "Comics", Path: root}}, Cache: cache})
+	return newHandler(web.Dist, config.Config{Roots: []config.Root{{Name: "Comics", Path: root}}, Cache: cache}, nil)
 }
 
 func decodePreview(t *testing.T, w *httptest.ResponseRecorder) image.Image {

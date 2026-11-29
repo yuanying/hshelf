@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/yuanying/hshelf/internal/config"
+	"github.com/yuanying/hshelf/internal/reading"
 	"github.com/yuanying/hshelf/web"
 )
 
@@ -21,14 +22,20 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	state, err := reading.Open(cfg.Data)
+	if err != nil {
+		log.Fatalf("open reading database: %v", err)
+	}
 	listener, err := net.Listen("tcp", cfg.Listen)
 	if err != nil {
 		log.Fatal(err)
 	}
 	server := &http.Server{
-		Handler:           newHandler(web.Dist, cfg),
+		Handler:           newHandler(web.Dist, cfg, state),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	log.Printf("hshelf listening on %s", listener.Addr())
-	log.Fatal(server.Serve(listener))
+	err = server.Serve(listener)
+	state.Close()
+	log.Fatal(err)
 }
