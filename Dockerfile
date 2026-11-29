@@ -2,7 +2,7 @@
 # `docker build --target test .` runs the server tests; the default target is
 # the image that runs the server.
 
-FROM node:24.22.1-trixie-slim AS js_builder
+FROM node:24.22.3-trixie-slim AS js_builder
 
 WORKDIR /usr/src/app
 
