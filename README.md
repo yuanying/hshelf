@@ -55,9 +55,9 @@ Vite が表示した URL を開いてください。「Comics」の「北窓の�
 
 動画を再生するには、リーダーの再生マークを押してください。再生とシークに対応するコーデックはブラウザによって異なります。再生できない場合も「動画をダウンロード」から元ファイルを取得できます。
 
-バイナリを直接起動する場合、フレーム生成には FFmpeg 6.0 以上が必要です。動画の長さを取得するには `ffprobe` を `ffmpeg` と同じディレクトリに置いてください。FFmpeg が見つからない場合やフレームを生成できない場合は、動画アイコンを表示します。動画の配信は FFmpeg を必要としません。
+バイナリを直接起動する場合、フレーム生成には FFmpeg 6.0 以上が必要です。FFmpeg が見つからない場合やフレームを生成できない場合は、動画アイコンを表示します。動画の配信は FFmpeg を必要としません。
 
-コンテナは [mwader/static-ffmpeg](https://github.com/wader/static-ffmpeg) の `ffmpeg` と `ffprobe` を同梱します。両バイナリは [GNU GPL v3 以降](https://www.gnu.org/licenses/gpl-3.0.html) で配布されています。[このリポジトリの Dockerfile](Dockerfile) の `ffmpeg` ステージにあるタグから、同じタグの上流のビルド手順と、対応する [FFmpeg のソース](https://ffmpeg.org/releases/) を確認できます。
+コンテナは [mwader/static-ffmpeg](https://github.com/wader/static-ffmpeg) の `ffmpeg` を同梱します。バイナリは [GNU GPL v3 以降](https://www.gnu.org/licenses/gpl-3.0.html) で配布されています。[このリポジトリの Dockerfile](Dockerfile) の `ffmpeg` ステージにあるタグから、同じタグの上流のビルド手順と、対応する [FFmpeg のソース](https://ffmpeg.org/releases/) を確認できます。
 
 設計の理由は [ADR-0009](docs/adr/0009-include-videos-in-folder-books.md) を参照してください。
 

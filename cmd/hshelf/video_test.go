@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
@@ -72,6 +73,33 @@ func TestVideoWithoutFFmpegShowsTheFallbackArtwork(t *testing.T) {
 	w := get(t, h, "/api/thumbs/Comics/Clips/0", nil)
 	if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "image/svg+xml" || !bytes.Contains(w.Body.Bytes(), []byte("<svg")) {
 		t.Errorf("fallback artwork = %d %q %s", w.Code, w.Header().Get("Content-Type"), w.Body.String())
+	}
+}
+
+func TestVideoThumbnailUsesTenPercentWithOnlyFFmpeg(t *testing.T) {
+	ffmpeg, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Skip("ffmpeg is unavailable")
+	}
+	standalone := filepath.Join(t.TempDir(), "ffmpeg")
+	if err := os.Symlink(ffmpeg, standalone); err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	body, err := exec.CommandContext(t.Context(), standalone, "-nostdin", "-v", "error", "-f", "lavfi", "-i",
+		"color=c=red:s=64x32:r=10:d=2,drawbox=w=iw:h=ih:color=blue:t=fill:enable='between(t,0.19,0.29)'",
+		"-c:v", "mpeg4", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1").Output()
+	if err != nil {
+		t.Fatalf("generate synthetic video: %v", err)
+	}
+	writeFile(t, root, "Clips/p1.mp4", body)
+	h := newHandler(web.Dist, config.Config{
+		Roots: []config.Root{{Name: "Comics", Path: root}}, Cache: t.TempDir(), FFmpeg: standalone,
+	}, nil)
+	im := decodePreview(t, get(t, h, "/api/thumbs/Comics/Clips/0", nil))
+	r, g, b, _ := im.At(32, 16).RGBA()
+	if b < 0xc000 || r > 0x4000 || g > 0x4000 {
+		t.Errorf("thumbnail pixel = (%04x, %04x, %04x), want blue from 10%% into the video, not the red first frame", r, g, b)
 	}
 }
 

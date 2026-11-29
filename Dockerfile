@@ -12,7 +12,7 @@ FROM golang:1.27.4-trixie AS test
 
 WORKDIR /src
 ENV CGO_ENABLED=0
-COPY --from=ffmpeg /ffmpeg /ffprobe /usr/local/bin/
+COPY --from=ffmpeg /ffmpeg /usr/local/bin/
 COPY go.mod go.sum ./
 COPY cmd/ cmd/
 COPY internal/ internal/
@@ -27,7 +27,7 @@ RUN go build -trimpath -o /out/hshelf ./cmd/hshelf
 FROM gcr.io/distroless/static-debian13:nonroot
 
 COPY --from=build /out/hshelf /hshelf
-COPY --from=ffmpeg /ffmpeg /ffprobe /
+COPY --from=ffmpeg /ffmpeg /
 ENV HSHELF_LISTEN=0.0.0.0:9292 \
     HSHELF_CACHE=/tmp/hshelf-cache \
     HSHELF_FFMPEG=/ffmpeg

@@ -4,12 +4,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
-	"math"
 	"net/http"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -23,34 +22,29 @@ func extractVideoFrame(ffmpeg string, file *os.File) (io.Reader, error) {
 	if err != nil {
 		return nil, errNoVideoFrame
 	}
-	ffmpeg, err = filepath.Abs(ffmpeg)
-	if err != nil {
-		return nil, errNoVideoFrame
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 
-	input := []string{"-f", "mov", "-enable_drefs", "0", "-protocol_whitelist", "fd", "-i", "fd:"}
-	run := func(executable string, args []string) ([]byte, error) {
+	input := []string{"-threads", "1", "-max_pixels", "40000000", "-f", "mov", "-enable_drefs", "0", "-protocol_whitelist", "fd", "-i", "fd:"}
+	run := func(args []string) ([]byte, error) {
 		if _, err := file.Seek(0, io.SeekStart); err != nil {
 			return nil, err
 		}
-		cmd := exec.CommandContext(ctx, executable, args...)
+		cmd := exec.CommandContext(ctx, ffmpeg, append([]string{"-nostdin"}, args...)...)
 		cmd.Stdin = file
 		return cmd.Output()
 	}
-	probe := filepath.Join(filepath.Dir(ffmpeg), "ffprobe")
-	duration, _ := run(probe, append([]string{"-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0"}, input...))
-	seconds, _ := strconv.ParseFloat(strings.TrimSpace(string(duration)), 64)
+	_, inputReportErr := run(append([]string{"-hide_banner", "-v", "info"}, input...))
+	seconds := durationFromInputReport(inputReportErr)
 
 	frame := func(seek ...string) ([]byte, error) {
-		args := slices.Concat([]string{"-nostdin", "-v", "error", "-filter_threads", "1", "-threads", "1", "-max_pixels", "40000000"}, seek, input, []string{
+		args := slices.Concat([]string{"-v", "error", "-filter_threads", "1"}, seek, input, []string{
 			"-map", "0:V:0", "-frames:v", "1", "-vf", "scale=w='min(1024,iw)':h='min(1024,ih)':force_original_aspect_ratio=decrease",
 			"-threads", "1", "-c:v", "png", "-pix_fmt", "rgb24", "-f", "image2pipe", "pipe:1",
 		})
-		return run(ffmpeg, args)
+		return run(args)
 	}
-	if seconds > 0 && !math.IsInf(seconds, 0) {
+	if seconds > 0 {
 		if body, err := frame("-ss", strconv.FormatFloat(seconds*.1, 'f', 6, 64)); err == nil && len(body) != 0 {
 			return bytes.NewReader(body), nil
 		}
@@ -60,6 +54,27 @@ func extractVideoFrame(ffmpeg string, file *os.File) (io.Reader, error) {
 		return nil, errNoVideoFrame
 	}
 	return bytes.NewReader(body), nil
+}
+
+func durationFromInputReport(err error) float64 {
+	var report *exec.ExitError
+	if !errors.As(err, &report) {
+		return 0
+	}
+	for line := range strings.SplitSeq(string(report.Stderr), "\n") {
+		value, ok := strings.CutPrefix(line, "  Duration: ")
+		if !ok {
+			continue
+		}
+		var hours, minutes int
+		var seconds float64
+		if _, err := fmt.Sscanf(value, "%d:%d:%f,", &hours, &minutes, &seconds); err == nil &&
+			hours >= 0 && minutes >= 0 && minutes < 60 && seconds >= 0 && seconds < 60 {
+			return float64(hours)*3600 + float64(minutes)*60 + seconds
+		}
+		break
+	}
+	return 0
 }
 
 func serveVideoPlaceholder(w http.ResponseWriter, r *http.Request) {
