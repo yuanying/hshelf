@@ -1,7 +1,7 @@
 # 0002. 複数ルートのフォルダと ZIP を本棚で扱う
 
 - Date: 2026-11-29
-- Status: Accepted
+- Status: Accepted (partially superseded by ADR-0009)
 
 ## Context
 
@@ -29,6 +29,7 @@ hshelf 1.x では、名前を付けた複数の画像ディレクトリを入口
 
 ## Related ADRs
 
+- Superseded in part by: [ADR-0009 フォルダのページ列に動画を含める](0009-include-videos-in-folder-books.md)。対象はDecision 項 2（フォルダを本として扱う条件）のうち、フォルダを画像だけで本と判定し、直下のページ列を画像に限る方針。
 - Related: [ADR-0001 hshelf 2.0.0 を Go と Preact で書き直す](0001-rewrite-as-go-and-preact.md)
 - Related: [ADR-0003 サムネイルと表紙を要求時に生成してキャッシュする](0003-cache-thumbnails-and-covers-on-demand.md)
 - Related: [ADR-0005 フラグと環境変数で設定し Go から直接配信する](0005-configure-and-serve-directly.md)

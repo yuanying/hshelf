@@ -82,6 +82,17 @@ test("the reader's page list link highlights the page just read", async ({ page 
   await expect(page.getByRole("link", { name: "ページ 002、直前のページ" })).toHaveAttribute("aria-current", "true");
 });
 
+test("opens a marked video page in the reader's native player", async ({ page }) => {
+  await page.goto("/book/Samples/Clips");
+  await page.getByRole("link", { name: /ページ 001.*動画/ }).click();
+  await page.getByRole("button", { name: "ページ 1 の動画を再生" }).click();
+  const player = page.getByRole("dialog", { name: "p1.mp4" });
+  const video = player.locator("video[controls]");
+  await expect(video).toBeVisible();
+  await expect.poll(() => video.evaluate(element => (element as HTMLVideoElement).videoWidth)).toBe(64);
+  await expect(player.getByRole("link", { name: "動画をダウンロード" })).toBeVisible();
+});
+
 test("continue reading restores the page after leaving the reader", async ({ page }) => {
   await page.goto(`/read${copperSky}?page=0`);
   await expect(page.getByRole("img", { name: "ページ 1: p1.png" })).toBeInViewport({ ratio: 0.9 });

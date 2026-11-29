@@ -34,7 +34,7 @@ func newHandler(dist fs.FS, cfg config.Config, state *reading.Store) http.Handle
 	})
 	api := libraryAPI{
 		Library:  library.New(cfg.Roots),
-		previews: newPreviewCache(cfg.Cache),
+		previews: newPreviewCache(cfg.Cache, cfg.FFmpeg),
 		reading:  state,
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -52,7 +52,7 @@ for (const info of [atlas, tide, train, views, loose]) {
     const asset = { width, height, label: String(index + 1).padStart(3, "0"), hue: 190 + index * 13 };
     assets.set(image, asset);
     if (index !== 2) assets.set(thumb, asset);
-    return { index, name: `p${index + 1}.png`, width, height, image, thumb };
+    return { kind: "image" as const, index, name: `p${index + 1}.png`, width, height, image, thumb };
   });
   json.set(`/api/books${path}${query}`, { path: info.path, title: info.name, pages } satisfies Book);
 }

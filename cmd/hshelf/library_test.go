@@ -77,7 +77,7 @@ func TestImageOnlyRootCanBeOpenedFromItsShelf(t *testing.T) {
 	}`)
 	assertJSON(t, get(t, h, "/api/books/Comics?images=direct", nil), http.StatusOK, `{
 		"path":"/Comics","title":"Comics",
-		"pages":[{"index":0,"name":"p1.png","width":2,"height":3,
+		"pages":[{"index":0,"kind":"image","name":"p1.png","width":2,"height":3,
 			"image":"/api/pages/Comics/0?images=direct","thumb":"/api/thumbs/Comics/0?images=direct"}]
 	}`)
 }
@@ -100,7 +100,7 @@ func TestMixedFolderDirectBookIncludesOnlyItsOwnImages(t *testing.T) {
 	}`)
 	assertJSON(t, get(t, h, "/api/books/Comics/A%2BB%20%231?images=direct", nil), http.StatusOK, `{
 		"path":"/Comics/A+B #1","title":"A+B #1",
-		"pages":[{"index":0,"name":"p1.png","width":2,"height":3,
+		"pages":[{"index":0,"kind":"image","name":"p1.png","width":2,"height":3,
 			"image":"/api/pages/Comics/A%2BB%20%231/0?images=direct","thumb":"/api/thumbs/Comics/A%2BB%20%231/0?images=direct"}]
 	}`)
 	w := get(t, h, "/api/pages/Comics/A%2BB%20%231/0?images=direct", nil)
@@ -118,9 +118,9 @@ func TestBookFolderOrdersImagePagesNaturally(t *testing.T) {
 	h := newHandler(web.Dist, config.Config{Roots: []config.Root{{Name: "Comics", Path: root}}}, nil)
 	assertJSON(t, get(t, h, "/api/books/Comics/Book", nil), http.StatusOK, `{
 		"path":"/Comics/Book","title":"Book","pages":[
-			{"index":0,"name":"p1.png","width":2,"height":3,"image":"/api/pages/Comics/Book/0","thumb":"/api/thumbs/Comics/Book/0"},
-			{"index":1,"name":"p2.png","width":2,"height":3,"image":"/api/pages/Comics/Book/1","thumb":"/api/thumbs/Comics/Book/1"},
-			{"index":2,"name":"p10.png","width":2,"height":3,"image":"/api/pages/Comics/Book/2","thumb":"/api/thumbs/Comics/Book/2"}
+			{"index":0,"kind":"image","name":"p1.png","width":2,"height":3,"image":"/api/pages/Comics/Book/0","thumb":"/api/thumbs/Comics/Book/0"},
+			{"index":1,"kind":"image","name":"p2.png","width":2,"height":3,"image":"/api/pages/Comics/Book/1","thumb":"/api/thumbs/Comics/Book/1"},
+			{"index":2,"kind":"image","name":"p10.png","width":2,"height":3,"image":"/api/pages/Comics/Book/2","thumb":"/api/thumbs/Comics/Book/2"}
 		]
 	}`)
 }
@@ -128,21 +128,21 @@ func TestBookFolderOrdersImagePagesNaturally(t *testing.T) {
 func TestArchiveFlattensVisibleImagesAcrossChaptersInNaturalOrder(t *testing.T) {
 	root := t.TempDir()
 	writeZIP(t, root, "Chapters.cbz", []string{
-		"chapter10/p1.png", "chapter2/p10.png", "chapter2/p2.png", "chapter1/.extras/page.png", "chapter1/notes.txt",
+		"chapter10/p1.png", "chapter2/p10.png", "chapter2/p2.png", "chapter1/.extras/page.png", "chapter1/notes.txt", "chapter2/p2.mp4",
 	}, pngPage(t))
 	h := newHandler(web.Dist, config.Config{Roots: []config.Root{{Name: "Comics", Path: root}}}, nil)
 	w := get(t, h, "/api/books/Comics/Chapters.cbz", nil)
 	var book struct {
-		Pages []struct{ Name string }
+		Pages []struct{ Name, Kind string }
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &book); w.Code != http.StatusOK || err != nil {
 		t.Fatalf("archive book = %d %s", w.Code, w.Body.String())
 	}
 	var names []string
 	for _, page := range book.Pages {
-		names = append(names, page.Name)
+		names = append(names, page.Kind+":"+page.Name)
 	}
-	if want := []string{"chapter2/p2.png", "chapter2/p10.png", "chapter10/p1.png"}; !reflect.DeepEqual(names, want) {
+	if want := []string{"image:chapter2/p2.png", "image:chapter2/p10.png", "image:chapter10/p1.png"}; !reflect.DeepEqual(names, want) {
 		t.Errorf("archive pages = %v, want %v", names, want)
 	}
 }
@@ -157,7 +157,7 @@ func TestWebPBookReportsImageDimensions(t *testing.T) {
 	h := newHandler(web.Dist, config.Config{Roots: []config.Root{{Name: "Comics", Path: root}}}, nil)
 	assertJSON(t, get(t, h, "/api/books/Comics/Book", nil), http.StatusOK, `{
 		"path":"/Comics/Book","title":"Book","pages":[
-			{"index":0,"name":"p1.webp","width":2,"height":2,"image":"/api/pages/Comics/Book/0","thumb":"/api/thumbs/Comics/Book/0"}
+			{"index":0,"kind":"image","name":"p1.webp","width":2,"height":2,"image":"/api/pages/Comics/Book/0","thumb":"/api/thumbs/Comics/Book/0"}
 		]
 	}`)
 }

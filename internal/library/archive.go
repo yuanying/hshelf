@@ -22,7 +22,7 @@ func openArchive(root *os.Root, rel string) (*Book, error) {
 		if !visiblePath(member.Name) || !member.Mode().IsRegular() || !isImage(member.Name) {
 			continue
 		}
-		book.Pages = append(book.Pages, Page{Name: member.Name, open: func() (*PageSource, error) {
+		book.Pages = append(book.Pages, Page{Name: member.Name, openImage: func() (*PageSource, error) {
 			body, err := member.Open()
 			if err != nil {
 				return nil, ErrUnreadable

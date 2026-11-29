@@ -27,10 +27,11 @@ const (
 )
 
 type previewCache struct {
-	dir   string
-	slots chan struct{}
-	mu    sync.Mutex
-	calls map[string]*previewCall
+	dir    string
+	ffmpeg string
+	slots  chan struct{}
+	mu     sync.Mutex
+	calls  map[string]*previewCall
 }
 
 type previewCall struct {
@@ -38,23 +39,47 @@ type previewCall struct {
 	err  error
 }
 
-func newPreviewCache(dir string) *previewCache {
-	return &previewCache{dir: dir, slots: make(chan struct{}, 2), calls: make(map[string]*previewCall)}
+func newPreviewCache(dir, ffmpeg string) *previewCache {
+	return &previewCache{dir: dir, ffmpeg: ffmpeg, slots: make(chan struct{}, 2), calls: make(map[string]*previewCall)}
+}
+
+type previewSource struct {
+	path, version string
+	mtime         time.Time
+	size          int64
+	pixels        func() (io.Reader, error)
 }
 
 func (api libraryAPI) servePreview(w http.ResponseWriter, r *http.Request, page library.Page, index int, kind previewKind) {
-	source, err := page.Open()
-	if err != nil {
-		bookError(w, err)
-		return
-	}
-	defer source.Close()
-
-	file, key, err := api.previews.open(source, page.Name, index, kind)
-	if err != nil {
-		if errors.Is(err, library.ErrUnreadable) {
+	var input previewSource
+	if page.HasImage() {
+		source, err := page.OpenImage()
+		if err != nil {
 			bookError(w, err)
-		} else {
+			return
+		}
+		defer source.Close()
+		input = previewSource{path: source.SourcePath, version: "jpeg-v1", mtime: source.ModTime, size: source.SourceSize,
+			pixels: func() (io.Reader, error) { return source, nil }}
+	} else {
+		video, info, err := page.Video.Open()
+		if err != nil {
+			bookError(w, err)
+			return
+		}
+		defer video.Close()
+		input = previewSource{path: video.Name(), version: "video-jpeg-v1", mtime: info.ModTime(), size: info.Size(),
+			pixels: func() (io.Reader, error) { return extractVideoFrame(api.previews.ffmpeg, video) }}
+	}
+
+	file, key, err := api.previews.open(input, page.Name, index, kind)
+	if err != nil {
+		switch {
+		case !page.HasImage() && (errors.Is(err, errNoVideoFrame) || errors.Is(err, library.ErrUnreadable)):
+			serveVideoPlaceholder(w, r)
+		case errors.Is(err, library.ErrUnreadable):
+			bookError(w, err)
+		default:
 			log.Printf("preview cache: %v", err)
 			apiError(w, http.StatusInternalServerError, "cache_unavailable")
 		}
@@ -69,24 +94,24 @@ func (api libraryAPI) servePreview(w http.ResponseWriter, r *http.Request, page 
 	http.ServeContent(w, r, "", time.Time{}, file)
 }
 
-func (c *previewCache) open(source *library.PageSource, name string, index int, kind previewKind) (*os.File, string, error) {
-	sourcePath, err := filepath.Abs(source.SourcePath)
+func (c *previewCache) open(source previewSource, name string, index int, kind previewKind) (*os.File, string, error) {
+	sourcePath, err := filepath.Abs(source.path)
 	if err != nil {
 		return nil, "", err
 	}
-	stamp := fmt.Sprintf("jpeg-v1 %s %q %q %d %d %d", kind, sourcePath, name, index, source.ModTime.UnixNano(), source.SourceSize)
+	stamp := fmt.Sprintf("%s %s %q %q %d %d %d", source.version, kind, sourcePath, name, index, source.mtime.UnixNano(), source.size)
 	key := fmt.Sprintf("%x", sha256.Sum256([]byte(stamp)))
 	filename := filepath.Join(c.dir, key+".jpg")
 	file, err := os.Open(filename)
 	if os.IsNotExist(err) {
-		if err = c.ensure(filename, source, kind); err == nil {
+		if err = c.ensure(filename, source.pixels, kind); err == nil {
 			file, err = os.Open(filename)
 		}
 	}
 	return file, key, err
 }
 
-func (c *previewCache) ensure(filename string, source io.Reader, kind previewKind) error {
+func (c *previewCache) ensure(filename string, pixels func() (io.Reader, error), kind previewKind) error {
 	c.mu.Lock()
 	if call := c.calls[filename]; call != nil {
 		c.mu.Unlock()
@@ -97,7 +122,7 @@ func (c *previewCache) ensure(filename string, source io.Reader, kind previewKin
 	c.calls[filename] = call
 	c.mu.Unlock()
 
-	call.err = c.generate(filename, source, kind)
+	call.err = c.generate(filename, pixels, kind)
 
 	c.mu.Lock()
 	delete(c.calls, filename)
@@ -106,13 +131,17 @@ func (c *previewCache) ensure(filename string, source io.Reader, kind previewKin
 	return call.err
 }
 
-func (c *previewCache) generate(filename string, source io.Reader, kind previewKind) error {
+func (c *previewCache) generate(filename string, pixels func() (io.Reader, error), kind previewKind) error {
 	if _, err := os.Stat(filename); !os.IsNotExist(err) {
 		return err
 	}
 	c.slots <- struct{}{}
 	defer func() { <-c.slots }()
 
+	source, err := pixels()
+	if err != nil {
+		return err
+	}
 	im, err := resizePreview(source, kind)
 	if err != nil {
 		return err

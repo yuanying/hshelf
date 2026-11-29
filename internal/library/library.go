@@ -61,8 +61,12 @@ func (l Library) Entries(id string) ([]Entry, error) {
 	}
 
 	entries := make([]Entry, 0, len(contents.folders)+len(contents.archives)+1)
-	if len(contents.images) > 0 {
-		entries = append(entries, Entry{Kind: FolderImages, Name: "このフォルダの画像", Path: id, PageCount: len(contents.images)})
+	if len(contents.pages) > 0 {
+		name := "このフォルダの画像"
+		if contents.hasVideos {
+			name = "このフォルダの画像・動画"
+		}
+		entries = append(entries, Entry{Kind: FolderImages, Name: name, Path: id, PageCount: len(contents.pages)})
 	}
 	childrenStart := len(entries)
 	for _, name := range contents.folders {
@@ -70,7 +74,7 @@ func (l Library) Entries(id string) ([]Entry, error) {
 		child, err := scan(root, path.Join(rel, name))
 		if err == nil && child.kind() == BookFolder {
 			entry.Kind = BookFolder
-			entry.PageCount = len(child.images)
+			entry.PageCount = len(child.pages)
 		}
 		entries = append(entries, entry)
 	}
@@ -112,7 +116,7 @@ func (l Library) Inspect(id string) (Kind, int, error) {
 		if err != nil {
 			return "", 0, fs.ErrNotExist
 		}
-		return contents.kind(), len(contents.images), nil
+		return contents.kind(), len(contents.pages), nil
 	}
 	if !info.Mode().IsRegular() || !isArchive(rel) {
 		return "", 0, fs.ErrNotExist
@@ -134,13 +138,45 @@ func (b *Book) Close() error {
 	return b.close()
 }
 
+type PageKind string
+
+const (
+	ImagePage PageKind = "image"
+	VideoPage PageKind = "video"
+)
+
 type Page struct {
-	Name string
-	open func() (*PageSource, error)
+	Name      string
+	Video     *Video
+	openImage func() (*PageSource, error)
 }
 
-func (p Page) Open() (*PageSource, error) {
-	return p.open()
+func (p Page) Kind() PageKind {
+	if p.Video != nil {
+		return VideoPage
+	}
+	return ImagePage
+}
+
+func (p Page) HasImage() bool {
+	return p.openImage != nil
+}
+
+func (p Page) OpenImage() (*PageSource, error) {
+	if !p.HasImage() {
+		return nil, fs.ErrNotExist
+	}
+	return p.openImage()
+}
+
+type Video struct {
+	Name, ContentType string
+	root              *os.Root
+	rel               string
+}
+
+func (v *Video) Open() (*os.File, fs.FileInfo, error) {
+	return openRegular(v.root, v.rel)
 }
 
 type PageSource struct {
@@ -174,16 +210,23 @@ func (l Library) OpenBook(id string, direct bool) (*Book, error) {
 		root.Close()
 		return nil, fs.ErrNotExist
 	}
-	slices.SortFunc(contents.images, naturalCompare)
-	book := &Book{Pages: make([]Page, 0, len(contents.images)), close: root.Close}
-	for _, name := range contents.images {
-		book.Pages = append(book.Pages, Page{Name: name, open: func() (*PageSource, error) {
-			file, info, err := openRegular(root, path.Join(rel, name))
-			if err != nil {
-				return nil, err
+	slices.SortStableFunc(contents.pages, func(a, b pageFiles) int { return naturalCompare(a.name(), b.name()) })
+	book := &Book{Pages: make([]Page, 0, len(contents.pages)), close: root.Close}
+	for _, files := range contents.pages {
+		page := Page{Name: files.name()}
+		if files.image != "" {
+			page.openImage = func() (*PageSource, error) {
+				file, info, err := openRegular(root, path.Join(rel, files.image))
+				if err != nil {
+					return nil, err
+				}
+				return &PageSource{ReadCloser: file, SourcePath: file.Name(), ModTime: info.ModTime(), SourceSize: info.Size()}, nil
 			}
-			return &PageSource{ReadCloser: file, SourcePath: file.Name(), ModTime: info.ModTime(), SourceSize: info.Size()}, nil
-		}})
+		}
+		if files.video != "" {
+			page.Video = &Video{Name: files.video, ContentType: videoContentType(files.video), root: root, rel: path.Join(rel, files.video)}
+		}
+		book.Pages = append(book.Pages, page)
 	}
 	return book, nil
 }
@@ -212,13 +255,26 @@ func (l Library) openRoot(id string) (*os.Root, string, error) {
 	return nil, "", fs.ErrNotExist
 }
 
+type pageFiles struct {
+	image, video string
+}
+
+func (p pageFiles) name() string {
+	if p.image != "" {
+		return p.image
+	}
+	return p.video
+}
+
 type directory struct {
-	folders, images, archives []string
+	folders, archives []string
+	pages             []pageFiles
+	hasVideos         bool
 }
 
 func (d directory) kind() Kind {
 	switch {
-	case len(d.images) == 0:
+	case len(d.pages) == 0:
 		return Folder
 	case len(d.folders) == 0:
 		return BookFolder
@@ -238,6 +294,7 @@ func scan(root *os.Root, rel string) (directory, error) {
 		return directory{}, err
 	}
 	var contents directory
+	var videos []string
 	for _, entry := range entries {
 		name := entry.Name()
 		if !visibleName(name) {
@@ -255,9 +312,29 @@ func scan(root *os.Root, rel string) (directory, error) {
 		case mode.IsDir():
 			contents.folders = append(contents.folders, name)
 		case mode.IsRegular() && isImage(name):
-			contents.images = append(contents.images, name)
+			contents.pages = append(contents.pages, pageFiles{image: name})
+		case mode.IsRegular() && videoContentType(name) != "":
+			videos = append(videos, name)
 		case mode.IsRegular() && isArchive(name):
 			contents.archives = append(contents.archives, name)
+		}
+	}
+	if len(videos) > 0 {
+		contents.hasVideos = true
+		images := make(map[string][]int)
+		for i, page := range contents.pages {
+			stem := strings.TrimSuffix(page.image, path.Ext(page.image))
+			images[stem] = append(images[stem], i)
+		}
+		for _, video := range videos {
+			stem := strings.TrimSuffix(video, path.Ext(video))
+			matches := images[stem]
+			if len(matches) == 0 {
+				contents.pages = append(contents.pages, pageFiles{video: video})
+				continue
+			}
+			contents.pages[matches[0]].video = video
+			images[stem] = matches[1:]
 		}
 	}
 	return contents, nil
@@ -300,6 +377,16 @@ func isImage(name string) bool {
 		return true
 	}
 	return false
+}
+
+func videoContentType(name string) string {
+	switch strings.ToLower(path.Ext(name)) {
+	case ".mp4":
+		return "video/mp4"
+	case ".mov":
+		return "video/quicktime"
+	}
+	return ""
 }
 
 func isArchive(name string) bool {

@@ -1,7 +1,7 @@
 # 0001. hshelf 2.0.0 を Go と Preact で書き直す
 
 - Date: 2026-11-29
-- Status: Accepted
+- Status: Accepted (partially superseded by ADR-0009)
 
 ## Context
 
@@ -29,6 +29,7 @@ hshelf 1.x は Sinatra と Mithril でフォルダ内の画像を一覧・閲覧
 
 ## Related ADRs
 
+- Superseded in part by: [ADR-0009 フォルダのページ列に動画を含める](0009-include-videos-in-folder-books.md)。対象はDecision 項 1（製品の境界）のうち、同名 MP4 を引き継がない方針。
 - Related: [ADR-0002 複数ルートのフォルダと ZIP を本棚で扱う](0002-model-library-as-roots-and-books.md)
 - Related: [ADR-0003 サムネイルと表紙を要求時に生成してキャッシュする](0003-cache-thumbnails-and-covers-on-demand.md)
 - Related: [ADR-0006 共通の基準高さでページを横に並べる](0006-lay-out-reader-pages-at-a-shared-height.md)

@@ -93,7 +93,7 @@ test("marks the last-read page when returning to the direct images list", async 
       path: "/Comics",
       title: "このフォルダの画像",
       pages: [0, 1].map(index => ({
-        index, name: `p${index + 1}.png`, width: 600, height: 900,
+        kind: "image", index, name: `p${index + 1}.png`, width: 600, height: 900,
         image: `/api/pages/Comics/${index}?images=direct`,
         thumb: `/api/thumbs/Comics/${index}?images=direct`,
       })),
