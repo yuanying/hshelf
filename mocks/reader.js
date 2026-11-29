@@ -7,9 +7,14 @@ function pageGroups(work, spread) {
   return groups;
 }
 
-function reader(work, page) {
+async function reader(work, page) {
   const comic = readable(work);
   const catalog = theme === 'catalog';
+  const layoutPages = catalog ? (await import('./c/layout.mjs')).layoutPages : null;
+  let start = params.get('shift') === '1' ? 2 : 1;
+  let atEnd = catalog && page === work.pages && params.get('end') === '1';
+  const shelfLink = link(works.find(entry => entry.id === work.parent));
+  const listLink = () => link(work, { from: page, ...(rtl ? { dir: 'rtl' } : {}), ...(start === 2 ? { shift: '1' } : {}) });
   const canSwitchMode = comic && !catalog;
   const orientation = matchMedia('(orientation: landscape)');
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -25,17 +30,18 @@ function reader(work, page) {
   main.classList.add('reader');
   main.innerHTML = `
     <section class="reader-stage" aria-label="ページ表示"></section>
+    ${catalog ? `<a class="action secondary reader-back" data-page-list href="${listLink()}">← ページ一覧</a>` : ''}
     <header class="reader-overlay reader-top">
       <div class="reader-bar">
         <h1>${work.title}</h1>
-        <a class="action secondary" href="${link(work)}">画像一覧</a>
+        <a class="action secondary" href="${catalog ? shelfLink : link(work)}">${catalog ? '作品一覧' : '画像一覧'}</a>
         <button class="reader-button" type="button" id="fullscreen" hidden>フルスクリーン</button>
         ${switcher}
       </div>
       ${comic ? `<div class="reader-controls">
         ${canSwitchMode ? '<fieldset><legend>表示モード</legend><button type="button" id="flip">ページ切り替え</button><button type="button" id="scroll">横スクロール</button></fieldset>' : ''}
         <fieldset><legend>綴じ方向</legend><button type="button" id="ltr">左綴じ</button><button type="button" id="rtl">右綴じ</button></fieldset>
-        <fieldset id="fit"><legend>ページ配置</legend><button type="button" id="auto">自動</button><button type="button" id="single">1ページ</button><button type="button" id="spread">見開き</button></fieldset>
+        ${catalog ? '<fieldset><legend>見開き</legend><button type="button" id="shift">1ページずらす</button></fieldset>' : '<fieldset id="fit"><legend>ページ配置</legend><button type="button" id="auto">自動</button><button type="button" id="single">1ページ</button><button type="button" id="spread">見開き</button></fieldset>'}
       </div>` : ''}
     </header>
     <footer class="reader-overlay reader-bottom">
@@ -72,15 +78,23 @@ function reader(work, page) {
   }
 
   function updateStatus() {
-    current.value = `${groups[index].map(pad).join('–')} / ${pad(work.pages)}`;
+    current.value = catalog
+      ? `${(atEnd ? [page] : groups[index]).join('–')} / ${work.pages}`
+      : `${groups[index].map(pad).join('–')} / ${pad(work.pages)}`;
     position.value = page;
     position.setAttribute('aria-valuetext', current.value);
     for (const [i, button] of edges.entries()) {
       const forwards = (i === 1) !== rtl;
-      button.disabled = forwards ? index === groups.length - 1 : index === 0;
+      button.disabled = forwards ? index === groups.length - (catalog ? 0 : 1) : index === 0;
       button.setAttribute('aria-label', `${i === 0 ? '左' : '右'}へ送る（${forwards ? '次へ' : '前へ'}）`);
     }
-    const url = link(work, { page, ...(rtl ? { dir: 'rtl' } : {}), ...(fit !== 'auto' ? { mode: fit } : {}), ...(scrolling && !catalog ? { view: 'scroll' } : {}) });
+    if (catalog) {
+      const units = scrollUnits();
+      for (const [i, unit] of Array.from(units).entries()) unit.toggleAttribute('data-active', i === index);
+      units[groups.length].inert = !atEnd;
+      for (const anchor of main.querySelectorAll('[data-page-list]')) anchor.href = listLink();
+    }
+    const url = link(work, { page, ...(rtl ? { dir: 'rtl' } : {}), ...(catalog && start === 2 ? { shift: '1' } : {}), ...(atEnd ? { end: '1' } : {}), ...(!catalog && fit !== 'auto' ? { mode: fit } : {}), ...(scrolling && !catalog ? { view: 'scroll' } : {}) });
     if (location.search !== url) history.replaceState(null, '', url);
     syncSwitcher();
   }
@@ -108,14 +122,46 @@ function reader(work, page) {
     stage.innerHTML = `<div class="page-rail">${frames.join('')}</div>`;
   }
 
+  function scrollUnits() {
+    return catalog ? stage.firstElementChild.children : stage.children;
+  }
+
   function scrollToPage() {
-    const target = stage.children[index];
+    const target = scrollUnits()[index];
     if (!target) return;
     const box = target.getBoundingClientRect();
     stage.scrollLeft += box.left + box.width / 2 - stage.clientWidth / 2;
   }
 
+  function renderCatalog() {
+    stage.className = 'reader-stage scrolling catalog-stage';
+    stage.dir = rtl ? 'rtl' : 'ltr';
+    const width = stage.clientWidth;
+    const height = stage.clientHeight;
+    const dimensions = Array.from({ length: work.pages }, (_, i) => ({ width: work.wide.includes(i + 1) ? 600 : 300, height: 400 }));
+    const layout = layoutPages(dimensions, { width, height }, { direction: stage.dir, start, allowSpread: comic });
+    groups = layout.stops.map(stop => stop.pages);
+    index = atEnd ? groups.length : groups.findIndex(group => group.includes(page));
+    const leading = (width - layout.stops[0].width) / 2;
+    const offset = rtl ? width : leading;
+    stage.innerHTML = `<div class="reader-strip" style="width:${width + leading + layout.width}px">
+      ${layout.stops.map((stop, order) => `<div class="reader-unit" data-order="${order}" style="left:${offset + stop.x}px;width:${stop.width}px">
+        ${stop.pages.map(number => {
+          const image = layout.pages[number - 1];
+          return `<div class="reader-sheet" data-page="${number}" style="left:${image.x - stop.x}px;width:${image.width}px;height:${image.height}px">${artwork(work, number)}</div>`;
+        }).join('')}
+      </div>`).join('')}
+      <section class="reader-unit read-end" data-order="${groups.length}" style="left:${rtl ? 0 : leading + layout.width}px;width:${width}px" aria-label="読了">
+        <div><h2>読了</h2><p>${work.title}</p>
+        <a class="action" href="${listLink()}" data-page-list>ページ一覧に戻る</a>
+        <a class="action secondary" href="${shelfLink}">本棚に戻る</a></div>
+      </section>
+    </div>`;
+    scrollToPage();
+  }
+
   function renderScroll() {
+    if (catalog) { renderCatalog(); return; }
     arrangePages();
     const ratio = group => group.length === 2 || work.wide.includes(group[0]) ? 1.5 : .75;
     stage.className = 'reader-stage scrolling';
@@ -135,9 +181,13 @@ function reader(work, page) {
       renderPaged();
     }
     if (comic) {
-      $('fit').hidden = scrolling && !catalog;
-      const settings = [['ltr', !rtl], ['rtl', rtl], ['auto', fit === 'auto'], ['single', fit === 'single'], ['spread', fit === 'spread']];
-      if (canSwitchMode) settings.push(['flip', !scrolling], ['scroll', scrolling]);
+      const settings = [['ltr', !rtl], ['rtl', rtl]];
+      if (catalog) settings.push(['shift', start === 2]);
+      else {
+        $('fit').hidden = scrolling;
+        settings.push(['auto', fit === 'auto'], ['single', fit === 'single'], ['spread', fit === 'spread']);
+        if (canSwitchMode) settings.push(['flip', !scrolling], ['scroll', scrolling]);
+      }
       for (const [id, active] of settings) {
         $(id).setAttribute('aria-pressed', String(active));
       }
@@ -154,6 +204,7 @@ function reader(work, page) {
   }
 
   function goTo(next) {
+    atEnd = false;
     page = next;
     if (scrolling) {
       index = groups.findIndex(group => group.includes(page));
@@ -164,8 +215,16 @@ function reader(work, page) {
 
   function move(step) {
     finishTurn();
-    const next = groups[index + step]?.[0];
-    if (next >= 1 && next <= work.pages) goTo(next);
+    const nextIndex = index + step;
+    const next = groups[nextIndex]?.[0];
+    if (next) goTo(next);
+    else if (catalog && !atEnd && nextIndex === groups.length) {
+      atEnd = true;
+      page = work.pages;
+      index = nextIndex;
+      scrollToPage();
+      updateStatus();
+    }
   }
 
   function offsetRail(offset) {
@@ -201,10 +260,11 @@ function reader(work, page) {
     goTo(next);
   });
   if (comic) {
-    const controls = ['ltr', 'rtl', 'auto', 'single', 'spread', ...(canSwitchMode ? ['flip', 'scroll'] : [])];
+    const controls = catalog ? ['ltr', 'rtl', 'shift'] : ['ltr', 'rtl', 'auto', 'single', 'spread', 'flip', 'scroll'];
     for (const id of controls) $(id).addEventListener('click', () => {
       finishTurn();
       if (id === 'ltr' || id === 'rtl') rtl = id === 'rtl';
+      else if (id === 'shift') start = start === 1 ? 2 : 1;
       else if (id === 'flip' || id === 'scroll') scrolling = id === 'scroll';
       else fit = id;
       render();
@@ -219,7 +279,7 @@ function reader(work, page) {
       }
       return;
     }
-    if (event.button !== 0) return;
+    if (event.button !== 0 || event.target.closest('a')) return;
     finishTurn();
     gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, left: stage.scrollLeft, offset: 0, dragged: false, samples: [{ x: event.clientX, time: event.timeStamp }] };
     if (!scrolling || event.pointerType === 'mouse') stage.setPointerCapture(event.pointerId);
@@ -267,14 +327,15 @@ function reader(work, page) {
   stage.addEventListener('scroll', () => {
     if (!scrolling) return;
     const center = stage.clientWidth / 2;
-    const visible = Array.from(stage.children).find(element => {
+    const visible = Array.from(scrollUnits()).find(element => {
       const box = element.getBoundingClientRect();
       return box.left <= center && center < box.right;
     });
     const next = Number(visible?.dataset.order);
     if (Number.isInteger(next) && next !== index) {
       index = next;
-      page = groups[index][0];
+      atEnd = catalog && index === groups.length;
+      page = atEnd ? work.pages : groups[index][0];
       updateStatus();
     }
   });
@@ -296,13 +357,16 @@ function reader(work, page) {
   fullscreen.addEventListener('click', toggleFullscreen);
   document.addEventListener('fullscreenchange', () => {
     fullscreen.textContent = document.fullscreenElement ? 'フルスクリーンを終了' : 'フルスクリーン';
+    if (catalog && !document.fullscreenElement) dismissForKeyboard();
   });
   document.addEventListener('keydown', event => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.key.toLowerCase() === 'f' && !event.repeat) { toggleFullscreen(); return; }
-    if (event.key === 'Escape' && !document.fullscreenElement) {
-      if (catalog) dismissForKeyboard();
-      else showControls(true);
+    if (event.key === 'Escape') {
+      if (catalog) {
+        dismissForKeyboard();
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      } else if (!document.fullscreenElement) showControls(true);
       return;
     }
     if (catalog) {

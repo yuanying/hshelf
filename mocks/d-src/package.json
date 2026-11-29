@@ -6,7 +6,7 @@
   "scripts": {
     "astryx": "astryx",
     "build": "tsc --noEmit && vite build",
-    "test:browser": "node tests/experience.mjs"
+    "test:browser": "node tests/experience.mjs && node tests/catalog.mjs"
   },
   "dependencies": {
     "@astryxdesign/core": "0.7.17",

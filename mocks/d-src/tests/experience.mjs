@@ -40,17 +40,20 @@ const keyboardCases = [
 
 try {
   for (const variant of ['c', 'd']) {
+    const countLabel = number => variant === 'c' ? `${Number(number)} / 8` : `${number} / 008`;
+    // Use a portrait reader for C so the same keys can be checked one page at a time.
+    await page.setViewportSize(variant === 'c' ? { width: 900, height: 940 } : { width: 1440, height: 900 });
     for (const [name, prepare, key, expected] of keyboardCases) {
       try {
         await page.mouse.move(0, 0);
         await page.goto(`${base}/${variant}/?item=window&page=3&mode=single`);
-        await count('003 / 008');
+        await count(countLabel('003'));
         await prepare();
         await page.keyboard.press(key);
         // Wait through browser hit-testing after scrolling before checking the panel.
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         assert.deepEqual(await panels(), ['0', '0'], 'ページ送りでパネルが表示された');
-        assert.equal(await page.locator('output').textContent(), `${expected} / 008`, 'キーでページが移動した');
+        assert.equal(await page.locator('output').textContent(), countLabel(expected), 'キーでページが移動した');
         if (key === 'Space') assert.equal(await page.evaluate(() => !!document.fullscreenElement), false);
       } catch (error) {
         failures.push(`${variant.toUpperCase()} ${name}: ${error.message}`);
@@ -64,7 +67,7 @@ try {
       await tablet.touchscreen.tap(410, 580);
       await tablet.keyboard.press('ArrowLeft');
       assert.deepEqual(await panels(tablet), ['0', '0']);
-      assert.equal(await tablet.locator('output').textContent(), '004 / 008');
+      assert.equal(await tablet.locator('output').textContent(), countLabel('004'));
     } catch (error) {
       failures.push(`${variant.toUpperCase()} タブレットの開閉後・右綴じ: ${error.message}`);
     }

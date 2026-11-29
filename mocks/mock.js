@@ -80,20 +80,29 @@ function shelf() {
 
 function thumbs() {
   main.classList.add('thumb-view');
+  const catalog = theme === 'catalog';
+  const previous = catalog ? Number(params.get('from')) : 0;
+  const settings = catalog ? {
+    ...(params.get('dir') === 'rtl' ? { dir: 'rtl' } : {}),
+    ...(params.get('shift') === '1' ? { shift: '1' } : {}),
+  } : {};
   return `<div class="thumb-head">${breadcrumb()}
     <header class="view-head">
-      <div><p class="eyebrow">${item.title}</p><h1>画像一覧</h1>
+      <div><p class="eyebrow">${item.title}</p><h1>${catalog ? 'ページ一覧' : '画像一覧'}</h1>
       <p>${badge(item)} <span>${item.pages} ${readable(item) ? 'ページ' : '枚'}</span></p></div>
-      <a class="action" href="${link(item, { page: 1 })}">${readable(item) ? '最初から読む' : '最初の画像を拡大'} <span aria-hidden="true">↗</span></a>
+      <div class="thumb-actions">
+        ${catalog ? `<a class="action secondary" href="${link(trail.at(-2))}">作品一覧</a>` : ''}
+        <a class="action" href="${link(item, { ...settings, page: 1 })}">${readable(item) ? '最初から読む' : '最初の画像を拡大'} <span aria-hidden="true">↗</span></a>
+      </div>
     </header>
   </div>
   <ol class="thumb-grid">${Array.from({ length: item.pages }, (_, index) => {
     const page = index + 1;
     const wide = item.wide.includes(page);
     return `<li class="${wide ? 'thumb-wide' : ''}">
-      <a class="thumb" href="${link(item, { page })}" aria-label="ページ ${pad(page)}${wide ? '、横長' : ''}">
+      <a class="thumb" href="${link(item, { ...settings, page })}" aria-label="ページ ${pad(page)}${wide ? '、横長' : ''}"${previous === page ? ' aria-current="true"' : ''}>
         ${artwork(item, page)}
-        ${wide ? '<span class="thumb-caption" aria-hidden="true">横長</span>' : ''}
+        ${previous === page ? '<span class="thumb-caption">直前のページ</span>' : wide ? '<span class="thumb-caption" aria-hidden="true">横長</span>' : ''}
       </a>
     </li>`;
   }).join('')}</ol>`;
@@ -111,6 +120,8 @@ const page = Number(params.get('page'));
 if (item?.pages && Number.isInteger(page) && page >= 1 && page <= item.pages) reader(item, page);
 else {
   main.innerHTML = item?.pages ? thumbs() : shelf();
+  const previous = main.querySelector('.thumb[aria-current]');
+  if (previous) requestAnimationFrame(() => previous.scrollIntoView({ block: 'center' }));
   syncSwitcher();
 }
 if (item) document.title = `${item.title} | ${document.title}`;

@@ -160,6 +160,8 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .thumb .page-art { padding: 4%; justify-content: center; }
 .thumb .page-number { font-size: clamp(1.5rem, 4vw, 4.6rem); }
 .thumb .art-label, .thumb .art-foot { display: none; }
+.thumb-actions { display: flex; flex-wrap: wrap; gap: .25rem; }
+.thumb[aria-current] { outline: 3px solid var(--accent); outline-offset: -3px; z-index: 1; }
 .thumb-caption { position: absolute; right: .3rem; bottom: .3rem; border-radius: 3px; background: #141520; color: #fff; padding: .1rem .35rem; font-size: .73rem; }
 
 body:has(.reader) { overflow: hidden; }
@@ -180,6 +182,16 @@ body:has(.reader) > :is(.topbar, .skip) { display: none; }
 .scroll-page { flex: 0 0 min(100%, 100dvh * var(--ratio)); direction: ltr; }
 .scroll-page.pair { display: flex; }
 .scroll-page.pair .page-art { flex: 0 0 50%; }
+.catalog-stage.scrolling { display: block; }
+.catalog-stage::before, .catalog-stage::after { content: none; }
+.reader-strip { position: relative; height: 100%; direction: ltr; }
+.reader-unit { position: absolute; inset-block: 0; }
+.reader-unit:not([data-active]) { filter: brightness(.32); }
+.reader-sheet { position: absolute; top: 50%; transform: translateY(-50%); }
+.reader-sheet .art { width: 100%; height: 100%; }
+.read-end { display: grid; place-items: center; background: var(--stage); text-align: center; }
+.read-end p { margin: .4rem 0 1rem; }
+.read-end a { margin: .2rem; }
 
 .reader-overlay {
   position: absolute;
@@ -198,6 +210,8 @@ body:not(.catalog) .reader-overlay:hover,
   .reader-overlay { transition: opacity 130ms ease; }
 }
 .reader-top { top: 0; padding-top: max(.15rem, env(safe-area-inset-top)); padding-bottom: .2rem; border-bottom: 1px solid var(--line); }
+.reader-back { position: absolute; z-index: 2; top: max(.3rem, env(safe-area-inset-top)); left: max(.5rem, env(safe-area-inset-left)); }
+.catalog .reader-top { padding-top: calc(var(--target) + max(.5rem, env(safe-area-inset-top))); }
 .reader-bottom { bottom: 0; padding-top: .15rem; padding-bottom: max(.18rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
 .reader-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .35rem; }
 #main.reader h1 { font-size: clamp(1rem, 2.5vw, 1.25rem); margin: 0 .25rem 0 0; }
