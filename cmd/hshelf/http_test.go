@@ -7,12 +7,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/yuanying/hshelf/internal/config"
 	"github.com/yuanying/hshelf/web"
 )
 
 func TestHealthzReportsReadiness(t *testing.T) {
 	w := httptest.NewRecorder()
-	newHandler(web.Dist, nil).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	newHandler(web.Dist, config.Config{}).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/healthz", nil))
 	if w.Code != http.StatusOK || w.Body.String() != "ok" {
 		t.Fatalf("GET /healthz = %d %q, want 200 ok", w.Code, w.Body.String())
 	}
@@ -20,14 +21,14 @@ func TestHealthzReportsReadiness(t *testing.T) {
 
 func TestDeepLinkReturnsTheEmbeddedSPA(t *testing.T) {
 	w := httptest.NewRecorder()
-	newHandler(web.Dist, nil).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/comics/blue-hour", nil))
+	newHandler(web.Dist, config.Config{}).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/comics/blue-hour", nil))
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `<div id="app"></div>`) {
 		t.Fatalf("deep link = %d %q, want the SPA", w.Code, w.Body.String())
 	}
 }
 
 func TestViteBundleIsServedAsJavaScript(t *testing.T) {
-	handler := newHandler(web.Dist, nil)
+	handler := newHandler(web.Dist, config.Config{})
 	page := httptest.NewRecorder()
 	handler.ServeHTTP(page, httptest.NewRequest(http.MethodGet, "/", nil))
 	script := regexp.MustCompile(`<script[^>]+src="([^"]+)"`).FindStringSubmatch(page.Body.String())
@@ -44,7 +45,7 @@ func TestViteBundleIsServedAsJavaScript(t *testing.T) {
 
 func TestUnknownAPIPathDoesNotReturnTheSPA(t *testing.T) {
 	w := httptest.NewRecorder()
-	newHandler(web.Dist, nil).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/unknown", nil))
+	newHandler(web.Dist, config.Config{}).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/unknown", nil))
 	if w.Code != http.StatusNotFound || !strings.Contains(w.Header().Get("Content-Type"), "application/json") {
 		t.Fatalf("GET /api/unknown = %d %q, want a JSON 404", w.Code, w.Header().Get("Content-Type"))
 	}

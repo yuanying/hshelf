@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"image"
 	_ "image/gif"
-	_ "image/jpeg"
 	_ "image/png"
 	"io"
 	"net/http"
@@ -45,6 +44,7 @@ type bookPage struct {
 
 type libraryAPI struct {
 	library.Library
+	previews *previewCache
 }
 
 func (api libraryAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -63,8 +63,8 @@ func (api libraryAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	route, tail, _ := strings.Cut(apiPath, "/")
 	index := 0
 	switch route {
-	case "entries", "books":
-	case "pages":
+	case "entries", "books", "cover":
+	case "pages", "thumbs":
 		tail, index, ok = splitPagePath(tail)
 		if !ok {
 			apiError(w, http.StatusNotFound, "not_found")
@@ -88,21 +88,35 @@ func (api libraryAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	direct := r.URL.Query().Get("images") == "direct"
-	book, err := api.OpenBook(id, direct)
+	var book *library.Book
+	var err error
+	if route == "cover" {
+		book, err = api.OpenCover(id)
+	} else {
+		book, err = api.OpenBook(id, direct)
+	}
 	if err != nil {
 		bookError(w, err)
 		return
 	}
 	defer book.Close()
-	if route == "pages" {
-		if index >= len(book.Pages) {
-			apiError(w, http.StatusNotFound, "not_found")
-			return
-		}
-		servePage(w, r, id, index, book.Pages[index])
+	if route == "books" {
+		serveBook(w, id, book, direct)
 		return
 	}
-	serveBook(w, id, book, direct)
+	if index >= len(book.Pages) {
+		apiError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	page := book.Pages[index]
+	switch route {
+	case "pages":
+		servePage(w, r, id, index, page)
+	case "thumbs":
+		api.servePreview(w, r, page, index, thumbPreview)
+	case "cover":
+		api.servePreview(w, r, page, index, coverPreview)
+	}
 }
 
 func splitPagePath(tail string) (string, int, bool) {

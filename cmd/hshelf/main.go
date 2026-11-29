@@ -26,7 +26,7 @@ func main() {
 		log.Fatal(err)
 	}
 	server := &http.Server{
-		Handler:           newHandler(web.Dist, cfg.Roots),
+		Handler:           newHandler(web.Dist, cfg),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	log.Printf("hshelf listening on %s", listener.Addr())
