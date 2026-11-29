@@ -1,0 +1,284 @@
+function pageGroups(work, spread) {
+  const groups = [];
+  for (let page = 1; page <= work.pages; page += 1) {
+    const pair = spread && page < work.pages && !work.wide.includes(page) && !work.wide.includes(page + 1);
+    groups.push(pair ? [page, ++page] : [page]);
+  }
+  return groups;
+}
+
+function reader(work, page) {
+  const comic = readable(work);
+  const orientation = matchMedia('(orientation: landscape)');
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let rtl = comic && params.get('dir') === 'rtl';
+  let fit = comic && ['single', 'spread'].includes(params.get('mode')) ? params.get('mode') : 'auto';
+  let scrolling = comic && params.get('view') === 'scroll';
+  let groups;
+  let index;
+  let gesture;
+  let turn;
+  let hideTimer;
+  const switcher = document.querySelector('.switcher').outerHTML;
+  main.classList.add('reader');
+  main.innerHTML = `
+    <section class="reader-stage" aria-label="ページ表示"></section>
+    <header class="reader-overlay reader-top">
+      <div class="reader-bar">
+        <h1>${work.title}</h1>
+        <a class="action secondary" href="${link(work)}">画像一覧</a>
+        <button class="reader-button" type="button" id="fullscreen" hidden>フルスクリーン</button>
+        ${switcher}
+      </div>
+      ${comic ? `<div class="reader-controls">
+        <fieldset><legend>表示モード</legend><button type="button" id="flip">ページ切り替え</button><button type="button" id="scroll">横スクロール</button></fieldset>
+        <fieldset><legend>綴じ方向</legend><button type="button" id="ltr">左綴じ</button><button type="button" id="rtl">右綴じ</button></fieldset>
+        <fieldset id="fit"><legend>ページ配置</legend><button type="button" id="auto">自動</button><button type="button" id="single">1ページ</button><button type="button" id="spread">見開き</button></fieldset>
+      </div>` : ''}
+    </header>
+    <footer class="reader-overlay reader-bottom">
+      <div class="scrubber">
+        <button class="reader-button" type="button" id="left">←</button>
+        <label for="position">ページ位置</label><input type="range" id="position" name="position" min="1" max="${work.pages}">
+        <output for="position" aria-live="polite"></output>
+        <button class="reader-button" type="button" id="right">→</button>
+      </div>
+      <p class="reader-hint">中央をタップして操作を表示。左右の端や矢印キーでページ送り。ドラッグでも移動できます。</p>
+    </footer>`;
+
+  const $ = id => document.getElementById(id);
+  const stage = main.querySelector('.reader-stage');
+  const position = $('position');
+  const current = main.querySelector('output');
+  const edges = [$('left'), $('right')];
+  const fullscreen = $('fullscreen');
+  fullscreen.hidden = !document.fullscreenEnabled || typeof main.requestFullscreen !== 'function';
+
+  function showControls(show, temporary = false) {
+    clearTimeout(hideTimer);
+    main.toggleAttribute('data-controls', show);
+    if (show && temporary) hideTimer = setTimeout(() => showControls(false), 2200);
+  }
+
+  function updateStatus() {
+    const active = scrolling ? [page] : groups[index];
+    current.value = `${active.map(pad).join('–')} / ${pad(work.pages)}`;
+    position.value = page;
+    position.setAttribute('aria-valuetext', current.value);
+    for (const [i, button] of edges.entries()) {
+      const forwards = (i === 1) !== rtl;
+      button.disabled = forwards ? (scrolling ? page === work.pages : index === groups.length - 1) : (scrolling ? page === 1 : index === 0);
+      button.setAttribute('aria-label', `${i === 0 ? '左' : '右'}へ送る（${forwards ? '次へ' : '前へ'}）`);
+    }
+    const url = link(work, { page, ...(rtl ? { dir: 'rtl' } : {}), ...(fit !== 'auto' ? { mode: fit } : {}), ...(scrolling ? { view: 'scroll' } : {}) });
+    if (location.search !== url) history.replaceState(null, '', url);
+    syncSwitcher();
+  }
+
+  function renderPaged() {
+    const spread = comic && (fit === 'spread' || (fit === 'auto' && orientation.matches));
+    groups = pageGroups(work, spread);
+    index = groups.findIndex(group => group.includes(page));
+    const frames = [-1, 0, 1].map(offset => {
+      const group = groups[index + offset];
+      if (!group) return '';
+      const slot = rtl ? -offset : offset;
+      const visual = rtl ? [...group].reverse() : group;
+      return `<div class="page-frame ${group.length === 2 ? 'pair' : ''}" data-slot="${slot}" style="--slot:${slot}" ${offset ? 'aria-hidden="true"' : ''}>${visual.map(number => artwork(work, number)).join('')}</div>`;
+    });
+    stage.className = 'reader-stage paged';
+    stage.innerHTML = `<div class="page-rail">${frames.join('')}</div>`;
+  }
+
+  function scrollToPage() {
+    const target = stage.querySelector(`[data-page="${page}"]`);
+    if (!target) return;
+    const box = target.getBoundingClientRect();
+    stage.scrollLeft += box.left + box.width / 2 - stage.clientWidth / 2;
+  }
+
+  function renderScroll() {
+    stage.className = 'reader-stage scrolling';
+    stage.dir = rtl ? 'rtl' : 'ltr';
+    stage.innerHTML = Array.from({ length: work.pages }, (_, index) => {
+      const number = index + 1;
+      return `<div class="scroll-page ${work.wide.includes(number) ? 'wide' : ''}" data-page="${number}">${artwork(work, number)}</div>`;
+    }).join('');
+    stage.style.setProperty('--first-ratio', work.wide.includes(1) ? 1.5 : .75);
+    stage.style.setProperty('--last-ratio', work.wide.includes(work.pages) ? 1.5 : .75);
+    scrollToPage();
+  }
+
+  function render() {
+    if (scrolling) renderScroll();
+    else {
+      stage.removeAttribute('dir');
+      renderPaged();
+    }
+    if (comic) {
+      $('fit').hidden = scrolling;
+      for (const [id, active] of [['ltr', !rtl], ['rtl', rtl], ['auto', fit === 'auto'], ['single', fit === 'single'], ['spread', fit === 'spread'], ['flip', !scrolling], ['scroll', scrolling]]) {
+        $(id).setAttribute('aria-pressed', String(active));
+      }
+    }
+    updateStatus();
+  }
+
+  function finishTurn() {
+    if (!turn) return;
+    const { animation, next } = turn;
+    turn = undefined;
+    animation.cancel();
+    goTo(next);
+  }
+
+  function goTo(next) {
+    page = next;
+    if (scrolling) scrollToPage();
+    else renderPaged();
+    updateStatus();
+  }
+
+  function move(step) {
+    finishTurn();
+    const next = scrolling ? page + step : groups[index + step]?.[0];
+    if (next >= 1 && next <= work.pages) goTo(next);
+  }
+
+  function offsetRail(offset) {
+    stage.firstElementChild.style.transform = `translateX(${offset}px)`;
+  }
+
+  function endDrag(drag, event, canceled = false) {
+    const dx = event.clientX - drag.x;
+    const recent = drag.samples.find(sample => event.timeStamp - sample.time <= 110);
+    const speed = recent ? (event.clientX - recent.x) / Math.max(1, event.timeStamp - recent.time) : 0;
+    const step = (dx > 0) === rtl ? 1 : -1;
+    const threshold = Math.max(48, Math.min(160, stage.clientWidth * .17));
+    const enough = Math.abs(dx) >= threshold || (Math.abs(dx) >= 24 && Math.abs(speed) > .45 && Math.sign(speed) === Math.sign(dx));
+    const target = !canceled && enough ? groups[index + step]?.[0] : undefined;
+    if (reduceMotion.matches) {
+      if (target) goTo(target);
+      else offsetRail(0);
+      return;
+    }
+    const end = target ? Math.sign(dx) * stage.clientWidth : 0;
+    const animation = stage.firstElementChild.animate(
+      [{ transform: `translateX(${drag.offset}px)` }, { transform: `translateX(${end}px)` }],
+      { duration: target ? 220 : 160, easing: 'ease-out', fill: 'forwards' },
+    );
+    turn = { animation, next: target ?? page };
+    animation.onfinish = finishTurn;
+  }
+
+  for (const [i, button] of edges.entries()) button.addEventListener('click', () => move((i === 1) !== rtl ? 1 : -1));
+  position.addEventListener('input', () => {
+    const next = Number(position.value);
+    finishTurn();
+    goTo(next);
+  });
+  if (comic) {
+    for (const id of ['ltr', 'rtl', 'auto', 'single', 'spread', 'flip', 'scroll']) $(id).addEventListener('click', () => {
+      finishTurn();
+      if (id === 'ltr' || id === 'rtl') rtl = id === 'rtl';
+      else if (id === 'flip' || id === 'scroll') scrolling = id === 'scroll';
+      else fit = id;
+      render();
+    });
+  }
+
+  stage.addEventListener('pointerdown', event => {
+    if (!event.isPrimary) {
+      if (gesture) {
+        gesture = undefined;
+        if (!scrolling) offsetRail(0);
+      }
+      return;
+    }
+    if (event.button !== 0) return;
+    finishTurn();
+    gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, left: stage.scrollLeft, offset: 0, dragged: false, samples: [{ x: event.clientX, time: event.timeStamp }] };
+    if (!scrolling || event.pointerType === 'mouse') stage.setPointerCapture(event.pointerId);
+  });
+  stage.addEventListener('pointermove', event => {
+    if (gesture?.id !== event.pointerId) {
+      if (event.pointerType === 'mouse') showControls(true, true);
+      return;
+    }
+    const dx = event.clientX - gesture.x;
+    if (Math.hypot(dx, event.clientY - gesture.y) > 8) gesture.dragged = true;
+    if (!gesture.dragged) return;
+    showControls(false);
+    if (scrolling) {
+      if (event.pointerType === 'mouse') stage.scrollLeft = gesture.left - dx;
+      return;
+    }
+    const step = (dx > 0) === rtl ? 1 : -1;
+    gesture.offset = groups[index + step] ? dx : dx * .22;
+    gesture.samples.push({ x: event.clientX, time: event.timeStamp });
+    gesture.samples = gesture.samples.filter(sample => event.timeStamp - sample.time <= 110);
+    offsetRail(gesture.offset);
+  });
+  stage.addEventListener('pointerup', event => {
+    if (gesture?.id !== event.pointerId) return;
+    const drag = gesture;
+    gesture = undefined;
+    if (drag.dragged) {
+      if (!scrolling) endDrag(drag, event);
+      return;
+    }
+    const fraction = event.clientX / stage.clientWidth;
+    if (fraction > .25 && fraction < .75) showControls(!main.hasAttribute('data-controls'));
+    else {
+      showControls(false);
+      move((fraction >= .75) !== rtl ? 1 : -1);
+    }
+  });
+  stage.addEventListener('pointercancel', event => {
+    if (gesture?.id !== event.pointerId) return;
+    if (!scrolling && gesture.dragged) endDrag(gesture, event, true);
+    gesture = undefined;
+  });
+
+  stage.addEventListener('scroll', () => {
+    if (!scrolling) return;
+    const center = stage.clientWidth / 2;
+    const visible = Array.from(stage.children).find(element => {
+      const box = element.getBoundingClientRect();
+      return box.left <= center && center < box.right;
+    });
+    const next = Number(visible?.dataset.page);
+    if (next && next !== page) {
+      page = next;
+      updateStatus();
+    }
+  });
+  window.addEventListener('resize', () => {
+    finishTurn();
+    if (scrolling) scrollToPage();
+    else { renderPaged(); updateStatus(); }
+  });
+
+  async function toggleFullscreen() {
+    if (fullscreen.hidden) return;
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await main.requestFullscreen();
+    } catch {
+      fullscreen.hidden = true;
+    }
+  }
+  fullscreen.addEventListener('click', toggleFullscreen);
+  document.addEventListener('fullscreenchange', () => {
+    fullscreen.textContent = document.fullscreenElement ? 'フルスクリーンを終了' : 'フルスクリーン';
+  });
+  document.addEventListener('keydown', event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.key.toLowerCase() === 'f' && !event.repeat) { toggleFullscreen(); return; }
+    if (event.key === 'Escape' && !document.fullscreenElement) { showControls(true); return; }
+    if (event.target === position || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
+    event.preventDefault();
+    move((event.key === 'ArrowRight') !== rtl ? 1 : -1);
+  });
+  render();
+}
