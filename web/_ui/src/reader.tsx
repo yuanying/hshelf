@@ -1,7 +1,7 @@
 import type { TargetedMouseEvent, TargetedPointerEvent } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { api, type Book, type BookRef, type ReadingState } from "./api";
-import { readBookSettings, usePositionWriter } from "./book-reading";
+import { api, type Book, type BookRef, type Page, type ReadingState } from "./api";
+import { bookTitle, readBookSettings, usePositionWriter } from "./book-reading";
 import { layoutPages } from "./reader-layout";
 import { ReadingDialog } from "./reading-dialog";
 import { bookAncestors, bookHref, shelfHref } from "./routes";
@@ -9,6 +9,7 @@ import { Link, RequestMessage, useRequest } from "./ui";
 
 type Anchor = { kind: "page"; index: number } | { kind: "end" };
 type Drag = { id: number; x: number; scrollLeft: number; moved: boolean };
+type VideoPage = Extract<Page, { kind: "video" }>;
 
 export function ReaderScreen({ bookRef, page }: { bookRef: BookRef; page?: number }) {
   const { path, images } = bookRef;
@@ -47,6 +48,7 @@ function Reader({ book, bookRef, target, initial, firstPage }: {
   const [anchor, setAnchor] = useState<Anchor>({ kind: "page", index: firstPage });
   const [controls, setControls] = useState(false);
   const [settings, setSettings] = useState(false);
+  const [playing, setPlaying] = useState<VideoPage>();
   const [fullscreen, setFullscreen] = useState(false);
   const [canFullscreen, setCanFullscreen] = useState(false);
   const [positionError, setPositionError] = useState(false);
@@ -59,7 +61,7 @@ function Reader({ book, bookRef, target, initial, firstPage }: {
   const savePosition = usePositionWriter(book.path, setPositionError);
   const { direction } = reading.effective;
   const rtl = direction === "rtl";
-  const title = bookRef.images ? "このフォルダの画像" : book.title;
+  const title = bookTitle(book, bookRef);
   const parent = bookAncestors(bookRef).at(-1);
   const shelf = parent ? shelfHref(parent.path) : "/";
   const last = book.pages.length - 1;
@@ -161,7 +163,8 @@ function Reader({ book, bookRef, target, initial, firstPage }: {
 
   useLayoutEffect(() => {
     function keydown(event: KeyboardEvent) {
-      if (settings || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (settings || playing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.key === " " && event.target instanceof HTMLButtonElement && event.target.classList.contains("play-mark")) return;
       if (event.key === "Escape") {
         dismissControls();
         if (document.fullscreenElement === surface.current) void document.exitFullscreen().catch(() => {});
@@ -256,9 +259,20 @@ function Reader({ book, bookRef, target, initial, firstPage }: {
                 {stop.pages.map(index => {
                   const box = layout.pages[index];
                   const item = book.pages[index];
-                  return <img key={index} className="reader-sheet" src={item.image} alt={`ページ ${index + 1}: ${item.name}`}
-                    style={{ left: `${box.x - stop.x}px`, width: `${box.width}px`, height: `${box.height}px` }}
-                    loading={stop.pages.includes(page) ? "eager" : "lazy"} decoding="async" draggable={false} />;
+                  const style = { left: `${box.x - stop.x}px`, width: `${box.width}px`, height: `${box.height}px` };
+                  const visible = stop.pages.includes(page) && !end;
+                  const image = {
+                    src: item.image, alt: `ページ ${index + 1}: ${item.name}`,
+                    loading: visible ? "eager" : "lazy", decoding: "async", draggable: false,
+                  } as const;
+                  if (item.kind === "image") {
+                    return <img key={index} {...image} className="reader-sheet" style={style} />;
+                  }
+                  return <div key={index} className="reader-sheet video-sheet" style={style}>
+                    <img {...image} />
+                    <button type="button" className="play-mark" tabIndex={visible ? 0 : -1}
+                      aria-label={`ページ ${index + 1} の動画を再生`} onClick={() => setPlaying(item)}>▶</button>
+                  </div>;
                 })}
               </div>
             ))}
@@ -301,6 +315,25 @@ function Reader({ book, bookRef, target, initial, firstPage }: {
       </footer>
       {settings && <ReadingDialog target={target} title={title} scope="book" initial={reading}
         onSaved={setReading} onClose={() => setSettings(false)} />}
+      {playing && <VideoDialog page={playing} onClose={() => setPlaying(undefined)} />}
     </section>
+  );
+}
+
+function VideoDialog({ page, onClose }: { page: VideoPage; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [failed, setFailed] = useState(false);
+  useLayoutEffect(() => { dialog.current?.showModal(); }, []);
+
+  return (
+    <dialog ref={dialog} className="video-dialog" aria-labelledby="video-title" onClose={onClose}>
+      <h2 id="video-title">{page.name}</h2>
+      <video controls autoPlay playsInline src={page.video} poster={page.image} onError={() => setFailed(true)} />
+      {failed && <p role="status">このブラウザでは動画を再生できません。</p>}
+      <form method="dialog" className="video-dialog-actions">
+        <a className="action" href={page.video} download>動画をダウンロード</a>
+        <button className="action" type="submit">閉じる</button>
+      </form>
+    </dialog>
   );
 }

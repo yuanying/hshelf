@@ -16,7 +16,19 @@ python3 -m venv /tmp/hshelf-samples-venv
 
 Point your viewer at `/tmp/hshelf-library`. Choose a different output path to
 generate the library again. The script refuses an existing path and does not
-overwrite files. Generated files are not tracked in Git.
+overwrite files. The Python generator's output is not tracked in Git.
+
+## E2E video fixture
+
+The reader's browser tests copy `samples/e2e/p1.mp4` to `Clips/p1.mp4` in the
+temporary library. The tests do not need FFmpeg. To regenerate the two-second
+64 × 32 test pattern, run this command from the repository root with FFmpeg
+9.1 and the `libx264` encoder:
+
+```sh
+ffmpeg -y -nostdin -v error -f lavfi -i 'testsrc=size=64x32:rate=4:duration=2' \
+    -c:v libx264 -pix_fmt yuv420p -movflags +faststart samples/e2e/p1.mp4
+```
 
 ## Try these cases
 

@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef } from "preact/hooks";
 import { api, type Book, type BookRef } from "./api";
-import { readBookSettings } from "./book-reading";
+import { bookTitle, readBookSettings } from "./book-reading";
 import { bookAncestors, readerHref, shelfHref, type Route } from "./routes";
 import { Artwork, Breadcrumbs, Link, RequestMessage, useRequest } from "./ui";
 
@@ -21,7 +21,7 @@ function PageList({ book, bookRef, from }: { book: Book; bookRef: BookRef; from?
   const parents = bookAncestors(bookRef);
   const parent = parents.at(-1);
   const first = book.pages[0];
-  const title = bookRef.images ? "このフォルダの画像" : book.title;
+  const title = bookTitle(book, bookRef);
 
   return (
     <>
@@ -50,11 +50,12 @@ function PageList({ book, bookRef, from }: { book: Book; bookRef: BookRef; from?
                 <Link
                   href={readerHref(bookRef, page.index)}
                   className="thumb"
-                  aria-label={`ページ ${number}${current ? "、直前のページ" : ""}${wide ? "、横長" : ""}`}
+                  aria-label={`ページ ${number}${current ? "、直前のページ" : ""}${wide ? "、横長" : ""}${page.kind === "video" ? "、動画" : ""}`}
                   aria-current={current ? "true" : undefined}
                   ref={current ? previous : undefined}
                 >
                   <Artwork src={page.thumb} />
+                  {page.kind === "video" && <span className="play-mark" aria-hidden="true">▶</span>}
                   <span className="thumb-caption">{number}{current ? " · 直前のページ" : ""}</span>
                 </Link>
               </li>

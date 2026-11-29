@@ -19,6 +19,7 @@ type Config struct {
 	Cache  string
 	Data   string
 	Listen string
+	FFmpeg string
 }
 
 func Parse(args []string, getenv func(string) string, output io.Writer) (Config, error) {
@@ -34,6 +35,7 @@ func Parse(args []string, getenv func(string) string, output io.Writer) (Config,
 	flags.StringVar(&cfg.Cache, "cache", fallback(getenv("HSHELF_CACHE"), "./cache"), "cache directory")
 	flags.StringVar(&cfg.Data, "data", fallback(getenv("HSHELF_DATA"), "./data"), "data directory")
 	flags.StringVar(&cfg.Listen, "listen", fallback(getenv("HSHELF_LISTEN"), "127.0.0.1:9292"), "TCP listen address")
+	flags.StringVar(&cfg.FFmpeg, "ffmpeg", fallback(getenv("HSHELF_FFMPEG"), "ffmpeg"), "ffmpeg executable for video previews")
 	if err := flags.Parse(args); err != nil {
 		return Config{}, err
 	}

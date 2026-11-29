@@ -10,6 +10,7 @@ import (
 	_ "image/gif"
 	_ "image/png"
 	"io"
+	"mime"
 	"net/http"
 	"net/url"
 	"path"
@@ -35,12 +36,14 @@ type shelfEntry struct {
 }
 
 type bookPage struct {
-	Index  int    `json:"index"`
-	Name   string `json:"name"`
-	Width  int    `json:"width"`
-	Height int    `json:"height"`
-	Image  string `json:"image"`
-	Thumb  string `json:"thumb"`
+	Index  int              `json:"index"`
+	Kind   library.PageKind `json:"kind"`
+	Name   string           `json:"name"`
+	Width  int              `json:"width"`
+	Height int              `json:"height"`
+	Image  string           `json:"image"`
+	Thumb  string           `json:"thumb"`
+	Video  string           `json:"video,omitempty"`
 }
 
 type libraryAPI struct {
@@ -66,7 +69,7 @@ func (api libraryAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	index := 0
 	switch route {
 	case "entries", "books", "cover", "reading", "position":
-	case "pages", "thumbs":
+	case "pages", "thumbs", "videos":
 		tail, index, ok = splitPagePath(tail)
 		if !ok {
 			apiError(w, http.StatusNotFound, "not_found")
@@ -122,6 +125,8 @@ func (api libraryAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch route {
 	case "pages":
 		servePage(w, r, id, index, page)
+	case "videos":
+		serveVideo(w, r, page.Video)
 	case "thumbs":
 		api.servePreview(w, r, page, index, thumbPreview)
 	case "cover":
@@ -203,16 +208,24 @@ func serveBook(w http.ResponseWriter, id string, book *library.Book, direct bool
 		query = "?images=direct"
 	}
 	for i, page := range book.Pages {
-		imageConfig, err := pageDimensions(page)
-		if err != nil {
-			bookError(w, err)
-			return
-		}
 		suffix := base + strconv.Itoa(i) + query
-		pages = append(pages, bookPage{
-			Index: i, Name: page.Name, Width: imageConfig.Width, Height: imageConfig.Height,
-			Image: "/api/pages" + suffix, Thumb: "/api/thumbs" + suffix,
-		})
+		item := bookPage{Index: i, Kind: page.Kind(), Name: page.Name, Thumb: "/api/thumbs" + suffix}
+		if page.HasImage() {
+			cfg, err := pageDimensions(page)
+			if err != nil {
+				bookError(w, err)
+				return
+			}
+			item.Width, item.Height = cfg.Width, cfg.Height
+			item.Image = "/api/pages" + suffix
+		} else {
+			item.Width, item.Height = 16, 9
+			item.Image = item.Thumb
+		}
+		if page.Video != nil {
+			item.Video = "/api/videos" + suffix
+		}
+		pages = append(pages, item)
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Path  string     `json:"path"`
@@ -222,7 +235,7 @@ func serveBook(w http.ResponseWriter, id string, book *library.Book, direct bool
 }
 
 func pageDimensions(page library.Page) (image.Config, error) {
-	source, err := page.Open()
+	source, err := page.OpenImage()
 	if err != nil {
 		return image.Config{}, err
 	}
@@ -235,7 +248,7 @@ func pageDimensions(page library.Page) (image.Config, error) {
 }
 
 func servePage(w http.ResponseWriter, r *http.Request, id string, index int, page library.Page) {
-	source, err := page.Open()
+	source, err := page.OpenImage()
 	if err != nil {
 		bookError(w, err)
 		return
@@ -265,6 +278,25 @@ func servePage(w http.ResponseWriter, r *http.Request, id string, index int, pag
 	w.Header().Set("Content-Type", "image/"+format)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	http.ServeContent(w, r, page.Name, source.ModTime, content)
+}
+
+func serveVideo(w http.ResponseWriter, r *http.Request, video *library.Video) {
+	if video == nil {
+		apiError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	file, info, err := video.Open()
+	if err != nil {
+		bookError(w, err)
+		return
+	}
+	defer file.Close()
+	stamp := fmt.Sprintf("%q %d %d", file.Name(), info.ModTime().UnixNano(), info.Size())
+	w.Header().Set("ETag", fmt.Sprintf(`"%x"`, sha256.Sum256([]byte(stamp))))
+	w.Header().Set("Content-Type", video.ContentType)
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("inline", map[string]string{"filename": video.Name}))
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	http.ServeContent(w, r, video.Name, info.ModTime(), file)
 }
 
 func decodeID(tail string) (string, bool) {

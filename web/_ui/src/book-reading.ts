@@ -1,5 +1,10 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
-import { api, ApiError, type BookRef } from "./api";
+import { api, ApiError, type Book, type BookRef } from "./api";
+
+export function bookTitle(book: Book, ref: BookRef) {
+  if (!ref.images) return book.title;
+  return book.pages.some(page => page.kind === "video") ? "このフォルダの画像・動画" : "このフォルダの画像";
+}
 
 const writes = new Map<string, Promise<void>>();
 
