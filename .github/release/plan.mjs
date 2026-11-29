@@ -41,8 +41,8 @@ function nextPatch(tag) {
   return `v${major}.${minor}.${patch + 1}`;
 }
 
-// The image is built from everything else (the Dockerfile copies the whole checkout, and .dockerignore leaves
-// .github/ out), so a change to these alone does not reach it.
+// Keep the release policy independent of Dockerfile paths. Only .github/ and renovate.json are excluded,
+// even when other files, such as samples and documentation, do not reach the runtime image.
 function outsideRelease(path) {
   return path.startsWith(".github/") || path === "renovate.json";
 }

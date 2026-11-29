@@ -1,6 +1,0 @@
-
-image_dirs:
-- path: /images
-  name: My Images
-
-tmp_dir: /tmp/.cache
