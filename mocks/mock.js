@@ -55,12 +55,10 @@ function shelf() {
   </aside>` : '';
   return `${breadcrumb()}
   <div class="shelf-layout">${sidebar}<section>
-    ${spotlight ? `<section class="feature" aria-labelledby="shelf-title">
-      <div><p class="eyebrow">THE READING ROOM / 01</p><h1 id="shelf-title">本棚</h1>
-      <p>観測記の1ページ目から、夜の読書を始める。</p>
-      <a class="action" href="${link(spotlight, { page: 1 })}">${spotlight.title}を読む <span aria-hidden="true">↗</span></a></div>
-      <div class="feature-cover">${artwork(spotlight)}</div>
-    </section>` : `<p class="eyebrow">${theme === 'day' ? 'THE BOOKSHELF' : 'LIBRARY INDEX'}</p><h1>${item?.title ?? '本棚'}</h1>`}
+    <header class="shelf-heading">
+      <div><p class="eyebrow">${theme === 'night' ? 'THE READING ROOM' : theme === 'day' ? 'THE BOOKSHELF' : 'LIBRARY INDEX'}</p><h1>${item?.title ?? '本棚'}</h1></div>
+      ${spotlight ? `<a class="action" href="${link(spotlight, { page: 1 })}">${spotlight.title}を読む <span aria-hidden="true">↗</span></a>` : ''}
+    </header>
     <div class="grid-head"><h2>${item ? 'フォルダの中身' : 'コレクション'}</h2><span>${entries.length} 項目</span></div>
     <ul class="shelf-grid">${cards}</ul>
   </section></div>`;
