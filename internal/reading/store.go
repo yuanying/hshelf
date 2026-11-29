@@ -69,38 +69,58 @@ func migrate(db *sql.DB) error {
 	switch version {
 	case 0:
 		_, err = tx.ExecContext(ctx, `
-			CREATE TABLE reading_settings (
-				path TEXT PRIMARY KEY NOT NULL,
-				direction TEXT CHECK (direction IN ('ltr', 'rtl')),
-				cover_alone INTEGER CHECK (cover_alone IN (0, 1))
-			);
 			CREATE TABLE reading_positions (
 				path TEXT PRIMARY KEY NOT NULL,
 				page INTEGER NOT NULL CHECK (page >= 0),
 				updated_at INTEGER NOT NULL
-			);
-			PRAGMA user_version = 1;
+			)
 		`)
-		if err != nil {
-			return err
-		}
 	case 1:
+		_, err = tx.ExecContext(ctx, `ALTER TABLE reading_settings RENAME TO reading_settings_v1`)
+	case 2:
+		return tx.Commit()
 	default:
 		return fmt.Errorf("unsupported schema version %d", version)
+	}
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		CREATE TABLE reading_settings (
+			path TEXT NOT NULL,
+			direct_images INTEGER NOT NULL CHECK (direct_images IN (0, 1)),
+			direction TEXT CHECK (direction IN ('ltr', 'rtl')),
+			cover_alone INTEGER CHECK (cover_alone IN (0, 1)),
+			PRIMARY KEY (path, direct_images)
+		)
+	`); err != nil {
+		return err
+	}
+	if version == 1 {
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO reading_settings (path, direct_images, direction, cover_alone)
+			SELECT path, 0, direction, cover_alone FROM reading_settings_v1;
+			DROP TABLE reading_settings_v1;
+		`); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `PRAGMA user_version = 2`); err != nil {
+		return err
 	}
 	return tx.Commit()
 }
 
-func (s *Store) Get(ctx context.Context, id string, isBook bool) (State, error) {
+func (s *Store) Get(ctx context.Context, target Target, isBook bool) (State, error) {
 	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return State{}, err
 	}
 	defer tx.Rollback()
-	return readState(ctx, tx, id, isBook)
+	return readState(ctx, tx, target, isBook)
 }
 
-func (s *Store) Update(ctx context.Context, id string, isBook bool, patch Patch) (State, error) {
+func (s *Store) Update(ctx context.Context, target Target, isBook bool, patch Patch) (State, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return State{}, err
@@ -108,16 +128,16 @@ func (s *Store) Update(ctx context.Context, id string, isBook bool, patch Patch)
 	defer tx.Rollback()
 	if patch.Direction.Set || patch.CoverAlone.Set {
 		_, err = tx.ExecContext(ctx, `
-			INSERT INTO reading_settings (path, direction, cover_alone) VALUES (?, ?, ?)
-			ON CONFLICT(path) DO UPDATE SET
+			INSERT INTO reading_settings (path, direct_images, direction, cover_alone) VALUES (?, ?, ?, ?)
+			ON CONFLICT(path, direct_images) DO UPDATE SET
 				direction = CASE WHEN ? THEN excluded.direction ELSE reading_settings.direction END,
 				cover_alone = CASE WHEN ? THEN excluded.cover_alone ELSE reading_settings.cover_alone END
-		`, id, patch.Direction.Value, patch.CoverAlone.Value, patch.Direction.Set, patch.CoverAlone.Set)
+		`, target.Path, target.DirectImages, patch.Direction.Value, patch.CoverAlone.Value, patch.Direction.Set, patch.CoverAlone.Set)
 		if err != nil {
 			return State{}, err
 		}
 	}
-	state, err := readState(ctx, tx, id, isBook)
+	state, err := readState(ctx, tx, target, isBook)
 	if err != nil {
 		return State{}, err
 	}
@@ -135,36 +155,41 @@ func (s *Store) PutPosition(ctx context.Context, id string, page int) error {
 	return err
 }
 
-func readState(ctx context.Context, tx *sql.Tx, id string, isBook bool) (State, error) {
+func readState(ctx context.Context, tx *sql.Tx, target Target, isBook bool) (State, error) {
 	var paths []any
-	for ancestor := range ancestors(id) {
-		paths = append(paths, ancestor)
+	for ancestor := range ancestors(target) {
+		if !ancestor.DirectImages {
+			paths = append(paths, ancestor.Path)
+		}
 	}
 	bindings := strings.Repeat("?,", len(paths)-1) + "?"
-	rows, err := tx.QueryContext(ctx, "SELECT path, direction, cover_alone FROM reading_settings WHERE path IN ("+bindings+")", paths...)
+	rows, err := tx.QueryContext(ctx, `
+		SELECT path, direct_images, direction, cover_alone FROM reading_settings
+		WHERE path IN (`+bindings+`) AND (direct_images = 0 OR (path = ? AND direct_images = ?))
+	`, append(paths, target.Path, target.DirectImages)...)
 	if err != nil {
 		return State{}, err
 	}
 	defer rows.Close()
-	values := make(map[string]Overrides)
+	values := make(map[Target]Overrides)
 	for rows.Next() {
-		var id string
+		var key Target
 		var own Overrides
-		if err := rows.Scan(&id, &own.Direction, &own.CoverAlone); err != nil {
+		if err := rows.Scan(&key.Path, &key.DirectImages, &own.Direction, &own.CoverAlone); err != nil {
 			return State{}, err
 		}
-		values[id] = own
+		values[key] = own
 	}
 	if err := rows.Err(); err != nil {
 		return State{}, err
 	}
 
-	effective, source := Resolve(id, values)
-	state := State{Effective: effective, Source: source, Own: values[id]}
+	effective, source := Resolve(target, values)
+	state := State{Effective: effective, Source: source, Own: values[target]}
 	if isBook {
 		var page int
 		var updatedAt int64
-		err := tx.QueryRowContext(ctx, "SELECT page, updated_at FROM reading_positions WHERE path = ?", id).Scan(&page, &updatedAt)
+		err := tx.QueryRowContext(ctx, "SELECT page, updated_at FROM reading_positions WHERE path = ?", target.Path).Scan(&page, &updatedAt)
 		if err == nil {
 			state.Position = &Position{Page: page, UpdatedAt: time.Unix(0, updatedAt).UTC()}
 		} else if !errors.Is(err, sql.ErrNoRows) {

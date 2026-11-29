@@ -6,12 +6,12 @@ import (
 )
 
 func TestResolveInheritsEachSettingFromItsNearestSource(t *testing.T) {
-	values := map[string]Overrides{
-		"/Comics":              {Direction: new(RTL), CoverAlone: new(true)},
-		"/Comics/Series":       {CoverAlone: new(false)},
-		"/Comics/Series Extra": {Direction: new(LTR)},
+	values := map[Target]Overrides{
+		{Path: "/Comics"}:              {Direction: new(RTL), CoverAlone: new(true)},
+		{Path: "/Comics/Series"}:       {CoverAlone: new(false)},
+		{Path: "/Comics/Series Extra"}: {Direction: new(LTR)},
 	}
-	got, sources := Resolve("/Comics/Series/Book.cbz", values)
+	got, sources := Resolve(Target{Path: "/Comics/Series/Book.cbz"}, values)
 	if want := (Settings{Direction: RTL, CoverAlone: false}); got != want {
 		t.Errorf("effective settings = %+v, want %+v", got, want)
 	}

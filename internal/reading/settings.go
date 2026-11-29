@@ -1,6 +1,9 @@
 package reading
 
-import "strings"
+import (
+	"iter"
+	"strings"
+)
 
 type Direction string
 
@@ -34,18 +37,23 @@ type Patch struct {
 	CoverAlone Change[bool]
 }
 
-func Resolve(id string, values map[string]Overrides) (Settings, Sources) {
+type Target struct {
+	Path         string
+	DirectImages bool
+}
+
+func Resolve(target Target, values map[Target]Overrides) (Settings, Sources) {
 	settings := Settings{Direction: LTR, CoverAlone: true}
 	var sources Sources
-	for id := range ancestors(id) {
-		own := values[id]
+	for candidate := range ancestors(target) {
+		own := values[candidate]
 		if sources.Direction == nil && own.Direction != nil {
 			settings.Direction = *own.Direction
-			sources.Direction = new(id)
+			sources.Direction = new(candidate.Path)
 		}
 		if sources.CoverAlone == nil && own.CoverAlone != nil {
 			settings.CoverAlone = *own.CoverAlone
-			sources.CoverAlone = new(id)
+			sources.CoverAlone = new(candidate.Path)
 		}
 		if sources.Direction != nil && sources.CoverAlone != nil {
 			break
@@ -54,10 +62,13 @@ func Resolve(id string, values map[string]Overrides) (Settings, Sources) {
 	return settings, sources
 }
 
-func ancestors(id string) func(func(string) bool) {
-	return func(yield func(string) bool) {
-		for id := id; id != ""; id = id[:strings.LastIndexByte(id, '/')] {
-			if !yield(id) {
+func ancestors(target Target) iter.Seq[Target] {
+	return func(yield func(Target) bool) {
+		if target.DirectImages && !yield(target) {
+			return
+		}
+		for path := target.Path; path != ""; path = path[:strings.LastIndexByte(path, '/')] {
+			if !yield(Target{Path: path}) {
 				return
 			}
 		}

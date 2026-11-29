@@ -97,33 +97,32 @@ func (l Library) Entries(id string) ([]Entry, error) {
 	return entries, nil
 }
 
-// PageCount returns zero for a folder without direct images.
-func (l Library) PageCount(id string) (int, error) {
+func (l Library) Inspect(id string) (Kind, int, error) {
 	root, rel, err := l.openRoot(id)
 	if err != nil {
-		return 0, err
+		return "", 0, err
 	}
 	defer root.Close()
 	info, err := root.Stat(filepath.FromSlash(rel))
 	if err != nil {
-		return 0, fs.ErrNotExist
+		return "", 0, fs.ErrNotExist
 	}
 	if info.IsDir() {
 		contents, err := scan(root, rel)
 		if err != nil {
-			return 0, fs.ErrNotExist
+			return "", 0, fs.ErrNotExist
 		}
-		return len(contents.images), nil
+		return contents.kind(), len(contents.images), nil
 	}
 	if !info.Mode().IsRegular() || !isArchive(rel) {
-		return 0, fs.ErrNotExist
+		return "", 0, fs.ErrNotExist
 	}
 	book, err := openArchive(root, rel)
 	if err != nil {
-		return 0, err
+		return Archive, 0, err
 	}
 	defer book.Close()
-	return len(book.Pages), nil
+	return Archive, len(book.Pages), nil
 }
 
 type Book struct {

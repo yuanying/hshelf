@@ -47,7 +47,7 @@ func TestReadingAndLatestPositionSurviveReopeningDatabase(t *testing.T) {
 	}
 
 	h, _ = readingHandler(t, root, data)
-	w := get(t, h, "/api/reading/Comics/Series%20%231", nil)
+	w := get(t, h, "/api/reading/Comics/Series%20%231?images=direct", nil)
 	var got struct {
 		Position *struct {
 			Page      int
@@ -66,6 +66,41 @@ func TestReadingAndLatestPositionSurviveReopeningDatabase(t *testing.T) {
 		"source":{"direction":"/Comics","coverAlone":null},
 		"own":{"direction":null,"coverAlone":null},
 		"position":{"page":1,"updatedAt":`+string(stamp)+`}
+	}`)
+}
+
+func TestDirectBookOverrideDoesNotApplyToChildBooks(t *testing.T) {
+	root := t.TempDir()
+	page := pngPage(t)
+	writeFile(t, root, "Mixed/p1.png", page)
+	writeFile(t, root, "Mixed/Child/p1.png", page)
+	h, _ := readingHandler(t, root, t.TempDir())
+	assertJSON(t, putJSON(t, h, "/api/reading/Comics/Mixed?images=direct", `{"direction":"rtl"}`, http.StatusOK), http.StatusOK, `{
+		"effective":{"direction":"rtl","coverAlone":true},
+		"source":{"direction":"/Comics/Mixed","coverAlone":null},
+		"own":{"direction":"rtl","coverAlone":null},
+		"position":null
+	}`)
+	assertJSON(t, get(t, h, "/api/reading/Comics/Mixed/Child", nil), http.StatusOK, `{
+		"effective":{"direction":"ltr","coverAlone":true},
+		"source":{"direction":null,"coverAlone":null},
+		"own":{"direction":null,"coverAlone":null},
+		"position":null
+	}`)
+}
+
+func TestDirectBookInheritsItsFoldersSettings(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "Mixed/p1.png", pngPage(t))
+	writeFile(t, root, "Mixed/Child/note.txt", nil)
+	h, _ := readingHandler(t, root, t.TempDir())
+	url := "/api/reading/Comics/Mixed"
+	putJSON(t, h, url, `{"direction":"rtl","coverAlone":false}`, http.StatusOK)
+	assertJSON(t, get(t, h, url+"?images=direct", nil), http.StatusOK, `{
+		"effective":{"direction":"rtl","coverAlone":false},
+		"source":{"direction":"/Comics/Mixed","coverAlone":"/Comics/Mixed"},
+		"own":{"direction":null,"coverAlone":null},
+		"position":null
 	}`)
 }
 

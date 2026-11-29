@@ -19,11 +19,17 @@ func (api libraryAPI) serveReading(w http.ResponseWriter, r *http.Request, id st
 		apiError(w, http.StatusMethodNotAllowed, "method_not_allowed")
 		return
 	}
-	pages, err := api.PageCount(id)
+	kind, pages, err := api.Inspect(id)
 	if err != nil && !errors.Is(err, library.ErrUnreadable) {
 		bookError(w, err)
 		return
 	}
+	target := reading.Target{Path: id, DirectImages: r.URL.Query().Get("images") == "direct"}
+	if target.DirectImages && kind != library.BookFolder && kind != library.FolderImages {
+		apiError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	isBook := pages > 0 && (target.DirectImages || kind != library.FolderImages)
 	ctx := r.Context()
 	var state reading.State
 	if r.Method == http.MethodPut {
@@ -32,9 +38,9 @@ func (api libraryAPI) serveReading(w http.ResponseWriter, r *http.Request, id st
 			apiError(w, http.StatusBadRequest, "invalid_body")
 			return
 		}
-		state, err = api.reading.Update(ctx, id, pages > 0, patch)
+		state, err = api.reading.Update(ctx, target, isBook, patch)
 	} else {
-		state, err = api.reading.Get(ctx, id, pages > 0)
+		state, err = api.reading.Get(ctx, target, isBook)
 	}
 	if err != nil {
 		readingError(w, err)
@@ -50,7 +56,7 @@ func (api libraryAPI) servePosition(w http.ResponseWriter, r *http.Request, id s
 		apiError(w, http.StatusMethodNotAllowed, "method_not_allowed")
 		return
 	}
-	pages, err := api.PageCount(id)
+	_, pages, err := api.Inspect(id)
 	if err != nil {
 		bookError(w, err)
 		return
