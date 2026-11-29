@@ -66,19 +66,15 @@ export function Reader({ work, start, search }: { work: Work; start: number; sea
     clearTimeout(timer.current);
     setControls(showing);
     if (showing) setKeyDismissed(false);
-    if (showing && temporary) timer.current = window.setTimeout(() => setControls(false), 2200);
+    if (showing && temporary) timer.current = window.setTimeout(() => {
+      if (!reader.current?.querySelector('.reader-overlay:hover')) setControls(false);
+    }, 2200);
   }
   function dismissForKeyboard() {
     show(false);
     setKeyDismissed(true);
     if (document.activeElement?.closest('.reader-overlay')) reader.current?.focus({ preventScroll: true });
   }
-  function changeSetting(change: () => void) {
-    const focus = document.activeElement;
-    if (focus instanceof HTMLElement && !focus.matches(':focus-visible')) focus.blur();
-    change();
-  }
-
   function begin(event: PointerEvent<HTMLElement>) {
     if (!event.isPrimary) { drag.current = null; return; }
     if (event.button !== 0) return;
@@ -89,7 +85,7 @@ export function Reader({ work, start, search }: { work: Work; start: number; sea
   function follow(event: PointerEvent<HTMLElement>) {
     const gesture = drag.current;
     if (!gesture || gesture.pointer !== event.pointerId) {
-      if (event.pointerType === 'mouse') show(true, true);
+      if (event.pointerType === 'mouse' && (event.movementX || event.movementY)) show(true, true);
       return;
     }
     const dx = event.clientX - gesture.x;
@@ -151,15 +147,14 @@ export function Reader({ work, start, search }: { work: Work; start: number; sea
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       if (event.key.toLowerCase() === 'f' && !event.repeat) { void toggleFullscreen(); return; }
       if (event.key === 'Escape' && !document.fullscreenElement) { dismissForKeyboard(); return; }
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-      if (event.target instanceof Element && event.target.closest('[role="radiogroup"]')) return;
-      if (event.target instanceof Element && event.target.closest('[role="slider"]')) {
-        requestAnimationFrame(dismissForKeyboard);
-        return;
-      }
+      if (event.key === 'Tab') setKeyDismissed(false);
+      const steps: Record<string, number> = { ArrowLeft: rtl ? 1 : -1, ArrowRight: rtl ? -1 : 1, ' ': 1, PageDown: 1, PageUp: -1 };
+      const step = steps[event.key];
+      if (typeof step !== 'number') return;
       event.preventDefault();
+      event.stopPropagation();
       dismissForKeyboard();
-      move((event.key === 'ArrowRight') !== rtl ? 1 : -1);
+      move(step);
     }
     document.addEventListener('keydown', handleKey, true);
     return () => document.removeEventListener('keydown', handleKey, true);
@@ -187,11 +182,11 @@ export function Reader({ work, start, search }: { work: Work; start: number; sea
         <Button href="../" label="案の比較" size="sm" variant="ghost" />
       </HStack>
       {comic && <HStack gap={2} vAlign="center" wrap="wrap" paddingBlockStart={1}>
-        <SegmentedControl label="綴じ方向" value={rtl ? 'rtl' : 'ltr'} onChange={value => changeSetting(() => setRtl(value === 'rtl'))} size="md">
+        <SegmentedControl label="綴じ方向" value={rtl ? 'rtl' : 'ltr'} onChange={value => setRtl(value === 'rtl')} size="md">
           <SegmentedControlItem value="ltr" label="左綴じ" />
           <SegmentedControlItem value="rtl" label="右綴じ" />
         </SegmentedControl>
-        <SegmentedControl label="ページ配置" value={fit} onChange={value => changeSetting(() => setFit(value))} size="md">
+        <SegmentedControl label="ページ配置" value={fit} onChange={setFit} size="md">
           <SegmentedControlItem value="auto" label="自動" />
           <SegmentedControlItem value="single" label="1ページ" />
           <SegmentedControlItem value="spread" label="見開き" />

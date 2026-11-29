@@ -11,8 +11,24 @@ const works = [
 const main = document.querySelector('main');
 const theme = document.body.className;
 const params = new URLSearchParams(location.search);
-const item = works.find(work => work.id === params.get('item'));
-const parent = works.find(work => work.id === item?.parent);
+const roots = [
+  { id: 'comics', title: 'Comics' },
+  { id: 'doujin', title: 'Doujin' },
+  { id: 'gallery', title: 'Gallery' },
+];
+if (theme === 'catalog') {
+  const parents = { window: 'comics', coast: 'comics', train: 'shorts', walk: 'gallery', vault: 'comics', island: 'anthology', cloud: 'sketches' };
+  for (const work of works) work.parent = parents[work.id];
+  works.push(...roots,
+    { id: 'anthology', title: '短編集', label: 'COLLECTED STORIES', type: '入れ子フォルダ', hue: 222, parent: 'vault' },
+    { id: 'events', title: 'イベント別', label: 'EVENTS', type: '入れ子フォルダ', hue: 320, parent: 'doujin' },
+    { id: 'shorts', title: '短編まとめ', label: 'SHORT COMICS', type: '入れ子フォルダ', hue: 285, parent: 'events' },
+    { id: 'sketches', title: 'スケッチ', label: 'SKETCHES', type: '入れ子フォルダ', hue: 155, parent: 'gallery' },
+  );
+}
+const item = works.find(work => work.id === params.get('item')) ?? (theme === 'catalog' ? roots[0] : undefined);
+const trail = [];
+for (let node = item; node; node = works.find(work => work.id === node.parent)) trail.unshift(node);
 const pad = number => String(number).padStart(3, '0');
 const readable = work => work.pages && work.type !== '画像フォルダ';
 
@@ -26,7 +42,7 @@ function badge(work) {
 
 function artwork(work, page) {
   const wide = work.wide?.includes(page);
-  return `<div class="art ${page ? 'page-art' : 'cover-art'} ${wide ? 'wide' : ''} ${work.id === 'vault' ? 'folder-art' : ''}" style="--hue:${work.hue};--angle:${page ? page * 19 : work.hue % 60}deg" ${page ? `role="img" aria-label="合成ページ ${pad(page)}${wide ? '、横長' : ''}"` : 'aria-hidden="true"'}>
+  return `<div class="art ${page ? 'page-art' : 'cover-art'} ${wide ? 'wide' : ''} ${!work.pages ? 'folder-art' : ''}" style="--hue:${work.hue};--angle:${page ? page * 19 : work.hue % 60}deg" ${page ? `role="img" aria-label="合成ページ ${pad(page)}${wide ? '、横長' : ''}"` : 'aria-hidden="true"'}>
     <span class="art-orbit"></span><span class="art-label">${work.label}</span>
     <strong class="${page ? 'page-number' : 'cover-title'}">${page ? pad(page) : work.title}</strong>
     <span class="art-foot">${page ? (wide ? 'WIDE PAGE' : 'SYNTHETIC PAGE') : 'HSHELF / MOCK EDITION'}</span>
@@ -35,9 +51,8 @@ function artwork(work, page) {
 
 function breadcrumb() {
   return `<nav class="crumb" aria-label="パンくず">
-    ${item ? '<a href="./">本棚</a>' : '<span aria-current="page">本棚</span>'}
-    ${parent ? `<span aria-hidden="true">/</span><a href="${link(parent)}">${parent.title}</a>` : ''}
-    ${item ? `<span aria-hidden="true">/</span><span aria-current="page">${item.title}</span>` : ''}
+    ${theme === 'catalog' ? '' : item ? '<a href="./">本棚</a>' : '<span aria-current="page">本棚</span>'}
+    ${trail.map((node, index) => `${index || theme !== 'catalog' ? '<span aria-hidden="true">/</span>' : ''}${node === item ? `<span aria-current="page">${node.title}</span>` : `<a href="${link(node)}">${node.title}</a>`}`).join('')}
   </nav>`;
 }
 
@@ -46,13 +61,12 @@ function shelf() {
   const spotlight = !item && theme === 'night' ? works[0] : null;
   const cards = entries.map(work => `<li><a class="tile" href="${link(work)}">
     ${artwork(work)}
-    <span class="tile-info"><strong>${work.title}</strong><span class="tile-meta">${badge(work)} <span>${work.pages ? `${work.pages} ページ` : '2 項目'}</span></span></span>
+    <span class="tile-info"><strong>${work.title}</strong><span class="tile-meta">${badge(work)} <span>${work.pages ? `${work.pages} ページ` : `${works.filter(child => child.parent === work.id).length} 項目`}</span></span></span>
   </a></li>`).join('');
-  const sidebar = theme === 'catalog' ? `<aside class="shelf-sidebar" aria-label="本棚ナビゲーション">
-    <p class="eyebrow">COLLECTIONS</p>
-    <a href="./"${item ? '' : ' aria-current="page"'}>すべての項目</a>
-    <a href="${link(works[4])}"${item ? ' aria-current="page"' : ''}>保管庫</a>
-  </aside>` : '';
+  const sidebar = theme === 'catalog' ? `<nav class="shelf-sidebar" aria-label="ルート">
+    <p class="eyebrow">LIBRARY ROOTS</p>
+    ${roots.map(root => `<a href="${link(root)}"${root === trail[0] ? ' aria-current="location"' : ''}>${root.title}</a>`).join('')}
+  </nav>` : '';
   return `${breadcrumb()}
   <div class="shelf-layout">${sidebar}<section>
     <header class="shelf-heading">

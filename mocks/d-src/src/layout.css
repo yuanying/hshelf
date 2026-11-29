@@ -52,8 +52,7 @@ body {
 .reader-top { top: 0; padding-block: max(var(--spacing-1), env(safe-area-inset-top)) var(--spacing-1); }
 .reader-bottom { bottom: 0; padding-block: var(--spacing-1) max(var(--spacing-1), env(safe-area-inset-bottom)); }
 .reader[data-controls] .reader-overlay,
-.reader:not([data-key-dismissed]) .reader-overlay:hover,
-.reader-overlay:has(:focus-visible) { opacity: 1; pointer-events: auto; }
+.reader:not([data-key-dismissed]) .reader-overlay:has(:focus-visible) { opacity: 1; pointer-events: auto; }
 .reader .reader-title { font-size: var(--text-heading-5-size); }
 .reader .position { flex: 1; min-width: 0; }
 .reader output { font: 600 .83rem ui-monospace, monospace; white-space: nowrap; }

@@ -12,15 +12,14 @@ import { Theme } from '@astryxdesign/core/theme';
 import { neutralTheme } from '@astryxdesign/theme-neutral/built';
 import { Art } from './Art';
 import { Reader } from './Reader';
-import { isComic, isWide, pad, route, works, type Work } from './library';
+import { ancestry, isComic, isWide, pad, roots, route, works, type Work } from './library';
 import '@astryxdesign/core/reset.css';
 import '@astryxdesign/core/astryx.css';
 import '@astryxdesign/theme-neutral/theme.css';
 import './layout.css';
 
 const params = new URLSearchParams(location.search);
-const item = works.find(work => work.id === params.get('item'));
-const folder = works.find(work => work.id === 'vault')!;
+const item = works.find(work => work.id === params.get('item')) ?? roots[0];
 const page = Number(params.get('page'));
 const badgeColors = { CBZ: 'purple', ZIP: 'cyan', 漫画フォルダ: 'green', 画像フォルダ: 'orange', 入れ子フォルダ: 'neutral' } as const;
 
@@ -30,26 +29,24 @@ function Kind({ work }: { work: Work }) {
 
 function Trail({ work }: { work: Work }) {
   return <Breadcrumbs variant="supporting" label="パンくず">
-    <BreadcrumbItem href="./">本棚</BreadcrumbItem>
-    {work.parent && <BreadcrumbItem href={route(folder)}>{folder.title}</BreadcrumbItem>}
-    <BreadcrumbItem isCurrent>{work.title}</BreadcrumbItem>
+    {ancestry(work).map(node => <BreadcrumbItem key={node.id} isCurrent={node === work} href={node === work ? undefined : route(node)}>{node.title}</BreadcrumbItem>)}
   </Breadcrumbs>;
 }
 
-function Shelf({ current }: { current?: Work }) {
-  const entries = works.filter(work => work.parent === current?.id);
+function Shelf({ current }: { current: Work }) {
+  const entries = works.filter(work => work.parent === current.id);
+  const activeRoot = ancestry(current)[0];
   return <div className="library">
-    <nav className="folders" aria-label="フォルダ">
+    <nav className="folders" aria-label="ルート">
       <VStack gap={0.5} className="folder-links">
-        <Text type="label" color="secondary">コレクション</Text>
-        <Button href="./" label="すべての項目" size="sm" variant={current ? 'ghost' : 'secondary'} aria-current={current ? undefined : 'page'} />
-        <Button href={route(folder)} label="保管庫" size="sm" variant={current ? 'secondary' : 'ghost'} aria-current={current ? 'page' : undefined} />
+        <Text type="label" color="secondary">ルート</Text>
+        {roots.map(root => <Button key={root.id} href={route(root)} label={root.title} size="sm" variant={root === activeRoot ? 'secondary' : 'ghost'} aria-current={root === activeRoot ? 'location' : undefined} />)}
       </VStack>
     </nav>
     <VStack gap={2} className="collection">
-      {current && <Trail work={current} />}
+      <Trail work={current} />
       <HStack hAlign="between" vAlign="center" gap={2}>
-        <Heading level={1}>{current?.title ?? '本棚'}</Heading>
+        <Heading level={1}>{current.title}</Heading>
         <Text type="supporting" color="secondary">{entries.length} 項目</Text>
       </HStack>
       <Grid columns={{ minWidth: 150, max: 5 }} gap={2}>

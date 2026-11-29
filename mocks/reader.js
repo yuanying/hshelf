@@ -60,7 +60,9 @@ function reader(work, page) {
     clearTimeout(hideTimer);
     main.toggleAttribute('data-controls', show);
     if (show) main.removeAttribute('data-key-turn');
-    if (show && temporary) hideTimer = setTimeout(() => showControls(false), 2200);
+    if (show && temporary) hideTimer = setTimeout(() => {
+      if (!catalog || !main.querySelector('.reader-overlay:hover')) showControls(false);
+    }, 2200);
   }
 
   function dismissForKeyboard() {
@@ -224,7 +226,7 @@ function reader(work, page) {
   });
   stage.addEventListener('pointermove', event => {
     if (gesture?.id !== event.pointerId) {
-      if (event.pointerType === 'mouse') showControls(true, true);
+      if (event.pointerType === 'mouse' && (!catalog || event.movementX || event.movementY)) showControls(true, true);
       return;
     }
     const dx = event.clientX - gesture.x;
@@ -303,14 +305,19 @@ function reader(work, page) {
       else showControls(true);
       return;
     }
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    if (event.target === position) {
-      if (catalog) requestAnimationFrame(dismissForKeyboard);
+    if (catalog) {
+      if (event.key === 'Tab') main.removeAttribute('data-key-turn');
+      const step = { ArrowLeft: rtl ? 1 : -1, ArrowRight: rtl ? -1 : 1, ' ': 1, PageDown: 1, PageUp: -1 }[event.key];
+      if (typeof step !== 'number') return;
+      event.preventDefault();
+      event.stopPropagation();
+      dismissForKeyboard();
+      move(step);
       return;
     }
+    if (event.target === position || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
     event.preventDefault();
-    if (catalog) dismissForKeyboard();
     move((event.key === 'ArrowRight') !== rtl ? 1 : -1);
-  });
+  }, catalog);
   render();
 }

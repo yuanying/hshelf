@@ -192,8 +192,8 @@ body:has(.reader) > :is(.topbar, .skip) { display: none; }
   padding-inline: max(.65rem, env(safe-area-inset-left)) max(.65rem, env(safe-area-inset-right));
 }
 .reader[data-controls] .reader-overlay,
-.reader:not([data-key-turn]) .reader-overlay:hover,
-.reader-overlay:has(:focus-visible) { opacity: 1; pointer-events: auto; }
+body:not(.catalog) .reader-overlay:hover,
+.reader:not([data-key-turn]) .reader-overlay:has(:focus-visible) { opacity: 1; pointer-events: auto; }
 @media (prefers-reduced-motion: no-preference) {
   .reader-overlay { transition: opacity 130ms ease; }
 }
