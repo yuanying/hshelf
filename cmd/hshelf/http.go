@@ -5,22 +5,18 @@ import (
 	"io/fs"
 	"net/http"
 	"strings"
+
+	"github.com/yuanying/hshelf/internal/config"
+	"github.com/yuanying/hshelf/internal/library"
 )
 
-func newHandler(dist fs.FS) http.Handler {
+func newHandler(dist fs.FS, roots []config.Root) http.Handler {
 	static := http.FileServerFS(dist)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		io.WriteString(w, "ok")
 	})
-	apiNotFound := func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusNotFound)
-		io.WriteString(w, `{"error":"not_found"}`)
-	}
-	mux.HandleFunc("/api", apiNotFound)
-	mux.HandleFunc("/api/", apiNotFound)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", "GET, HEAD")
@@ -35,5 +31,12 @@ func newHandler(dist fs.FS) http.Handler {
 		req.URL.Path = name
 		static.ServeHTTP(w, req)
 	})
-	return mux
+	api := libraryAPI{Library: library.New(roots)}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api" || strings.HasPrefix(r.URL.Path, "/api/") {
+			api.ServeHTTP(w, r)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
 }
