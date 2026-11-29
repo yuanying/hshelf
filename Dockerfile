@@ -10,7 +10,7 @@ FROM golang:1.27.4-trixie AS test
 
 WORKDIR /src
 ENV CGO_ENABLED=0
-COPY go.mod ./
+COPY go.mod go.sum ./
 COPY cmd/ cmd/
 COPY internal/ internal/
 COPY web/assets.go web/

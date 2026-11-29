@@ -1,6 +1,6 @@
 # hshelf
 
-hshelf は、画像フォルダやコミックアーカイブをブラウザで読むための Web アプリです。2.0.0 は Go と Preact で書き直しています。本棚とページ一覧は、開発用の合成ライブラリで試せます。Go サーバーのライブラリ API とリーダーは準備中です。
+hshelf は、画像フォルダやコミックアーカイブをブラウザで読むための Web アプリです。2.0.0 は Go と Preact で書き直しています。登録したライブラリの本棚とページ一覧を表示できます。表紙とサムネイルの生成、リーダーは準備中です。
 
 ## 開発と起動
 
@@ -38,7 +38,7 @@ Vite が表示した URL を開いてください。「Comics」の「北窓の�
 
 ### 合成サンプルでコンテナを起動する
 
-[samples の手順](samples/README.md#generate-the-library)で `/tmp/hshelf-library` を生成してから実行してください。合成サンプルはライブラリルートとして登録できますが、まだ一覧には表示されません。
+[samples の手順](samples/README.md#generate-the-library)で `/tmp/hshelf-library` を生成してから実行してください。起動したら本棚で `Samples` ルートを開いてください。
 
 ```sh
 docker build --platform linux/amd64 --target test .
@@ -47,7 +47,7 @@ docker run --rm --platform linux/amd64 -p 127.0.0.1:9292:9292 \
   -v /tmp/hshelf-library:/library:ro hshelf:dev --root Samples=/library
 ```
 
-別のターミナルで `curl -fsS http://127.0.0.1:9292/healthz` と `curl -fsS http://127.0.0.1:9292/` を実行すると、それぞれ `ok` と SPA の HTML が返ります。実行用コンテナは非 root ユーザーで動きます。
+`curl -fsS http://127.0.0.1:9292/api/entries/Samples/comics` で合成サンプルの本棚を JSON として確認できます。実行用コンテナは非 root ユーザーで動きます。
 
 ## テスト
 
