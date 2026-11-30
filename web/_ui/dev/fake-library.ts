@@ -5,21 +5,39 @@ function item(path: string): Root {
   return { path, name: path.slice(path.lastIndexOf("/") + 1), cover: `/api/cover${encodeLibraryPath(path)}` };
 }
 
-const roots = ["/Comics", "/Doujin", "/Gallery"].map(item);
+const roots = [...["/Comics", "/Doujin", "/Gallery"].map(item), { ...item("/Scrapbook 切り抜き帳"), cover: null }];
 const atlas = { ...item("/Comics/北窓の観測記.cbz"), kind: "archive", pageCount: 72 } satisfies Entry;
 const tide = { ...item("/Comics/潮と地図.zip"), kind: "archive", pageCount: 9 } satisfies Entry;
 const train = { ...item("/Doujin/Night Train"), kind: "book-folder", pageCount: 7 } satisfies Entry;
 const views = { ...item("/Gallery/Series #1/風景"), kind: "book-folder", pageCount: 6 } satisfies Entry;
 const loose = { ...item("/Gallery/Series #1"), name: "このフォルダの画像", kind: "folder-images", pageCount: 12 } satisfies Entry;
 
+// 1 フォルダに数百冊が並ぶ場合を見るための架空の本。名前の長さ・表紙の縦横比・表紙の有無・開けないものを混ぜる。
+const first = ["灰色の", "遠い", "白い", "夜明けの", "小さな", "静かな", "錆びた", "真昼の", "Paper ", "Quiet ", "雨の日の", "最後の"];
+const second = ["灯台守", "測量士", "郵便船", "天文台", "図書係", "Lanterns", "渡り鳥", "時計塔", "Harbor", "植物園", "鉄道員"];
+const generated: Entry[] = Array.from({ length: 200 }, (_, index) => {
+  const series = first[index % first.length] + second[Math.floor(index / first.length) % second.length];
+  const volume = String(1 + Math.floor(index / 24)).padStart(2, "0");
+  const long = index % 29 === 7 ? " — 遠い海辺の町で暮らす二人の、十二か月にわたる往復書簡と観測の記録" : "";
+  const name = `${series}${long} 第${volume}巻.${index % 3 === 0 ? "cbz" : "zip"}`;
+  const base = item(`/Comics/${name}`);
+  if (index % 53 === 17) return { ...base, cover: null, kind: "archive", pageCount: 0, error: "unreadable" };
+  return { ...base, cover: index % 11 === 5 ? null : base.cover, kind: "archive", pageCount: 12 + (index * 37) % 180 };
+});
+const subfolders = ["保管庫", "連載中", "完結済み", "短編・読み切り", "画集とラフ", "Imports 2024"]
+  .map(name => ({ ...item(`/Comics/${name}`), kind: "folder" } satisfies Entry));
+
 const folders: Record<string, Entry[]> = {
   "/Comics": [
-    { ...item("/Comics/保管庫"), kind: "folder" },
+    ...subfolders,
     atlas,
     tide,
     { ...item("/Comics/破損した標本.zip"), cover: null, kind: "archive", pageCount: 0, error: "unreadable" },
+    ...generated,
   ],
+  ...Object.fromEntries(subfolders.slice(1).map(folder => [folder.path, generated.slice(0, 5)])),
   "/Comics/保管庫": [],
+  "/Scrapbook 切り抜き帳": [],
   "/Doujin": [train],
   "/Gallery": [{ ...item("/Gallery/Series #1"), kind: "folder" }],
   "/Gallery/Series #1": [loose, views],
@@ -29,11 +47,12 @@ type Asset = { width: number; height: number; label: string; hue: number };
 const json = new Map<string, unknown>([["/api/roots", { roots }]]);
 const assets = new Map<string, Asset>();
 
-for (const root of [...roots, ...Object.values(folders).flat()]) {
+[...roots, ...Object.values(folders).flat()].forEach((root, index) => {
   if (root.cover && root.path !== "/Comics/保管庫") {
-    assets.set(root.cover, { width: 180, height: 240, label: "HS", hue: root.name.codePointAt(0) ?? 210 });
+    const [width, height] = index % 7 === 3 ? [320, 240] : index % 5 === 1 ? [170, 260] : [180, 240];
+    assets.set(root.cover, { width, height, label: "HS", hue: (root.name.codePointAt(0) ?? 210) + index * 17 });
   }
-}
+});
 
 for (const [path, entries] of Object.entries(folders)) {
   let prefix = "";
@@ -41,10 +60,12 @@ for (const [path, entries] of Object.entries(folders)) {
   json.set(`/api/entries${encodeLibraryPath(path)}`, { path, breadcrumbs, entries } satisfies Shelf);
 }
 
-for (const info of [atlas, tide, train, views, loose]) {
+const readable = generated.filter((entry): entry is Extract<Entry, { kind: "archive"; error?: undefined }> =>
+  entry.kind === "archive" && entry.error === undefined);
+for (const info of [atlas, tide, train, views, loose, ...readable]) {
   const path = encodeLibraryPath(info.path);
   const query = info.kind === "folder-images" ? "?images=direct" : "";
-  const pages = Array.from({ length: info.pageCount }, (_, index) => {
+  const pages = Array.from({ length: info.pageCount }, (_, index): Book["pages"][number] => {
     const width = index % 9 === 4 ? 360 : 180;
     const height = 240;
     const image = `/api/pages${path}/${index}${query}`;
@@ -52,7 +73,11 @@ for (const info of [atlas, tide, train, views, loose]) {
     const asset = { width, height, label: String(index + 1).padStart(3, "0"), hue: 190 + index * 13 };
     assets.set(image, asset);
     if (index !== 2) assets.set(thumb, asset);
-    return { kind: "image" as const, index, name: `p${index + 1}.png`, width, height, image, thumb };
+    if (info === tide && index === 6) return { kind: "unreadable", index, name: `p${index + 1}.png`, thumb };
+    if (info === train && index === 3) {
+      return { kind: "video", index, name: `p${index + 1}.mp4`, width, height, image, thumb, video: `/api/videos${path}/${index}` };
+    }
+    return { kind: "image", index, name: `p${index + 1}.png`, width, height, image, thumb };
   });
   json.set(`/api/books${path}${query}`, { path: info.path, title: info.name, pages } satisfies Book);
 }
@@ -68,7 +93,10 @@ function artwork({ width, height, label, hue }: Asset): string {
 
 export function fakeLibrary(): Plugin {
   const overrides = new Map<string, ReadingOverrides>();
-  const positions = new Map<string, NonNullable<ReadingState["position"]>>();
+  // ページ一覧で「直前のページ」の印を見られるように、1 冊だけ読みかけにしておく。
+  const positions = new Map<string, NonNullable<ReadingState["position"]>>([
+    [encodeLibraryPath(atlas.path), { page: 23, updatedAt: "2026-11-28T21:40:00Z" }],
+  ]);
 
   function readSettings(path: string, query: string): ReadingState {
     const state: ReadingState = {
