@@ -125,6 +125,28 @@ func TestBookFolderOrdersImagePagesNaturally(t *testing.T) {
 	}`)
 }
 
+func TestBookKeepsAnUnreadablePageAtItsOriginalIndex(t *testing.T) {
+	root := t.TempDir()
+	page := pngPage(t)
+	writeFile(t, root, "Book/p1.png", page)
+	writeFile(t, root, "Book/p2.jpg", []byte("<!DOCTYPE html><title>Download failed</title>"))
+	writeFile(t, root, "Book/p3.png", page)
+	h := previewHandler(root, t.TempDir())
+	assertJSON(t, get(t, h, "/api/books/Comics/Book?images=direct", nil), http.StatusOK, `{
+		"path":"/Comics/Book","title":"Book","pages":[
+			{"index":0,"kind":"image","name":"p1.png","width":2,"height":3,"image":"/api/pages/Comics/Book/0?images=direct","thumb":"/api/thumbs/Comics/Book/0?images=direct"},
+			{"index":1,"kind":"unreadable","name":"p2.jpg","thumb":"/api/thumbs/Comics/Book/1?images=direct"},
+			{"index":2,"kind":"image","name":"p3.png","width":2,"height":3,"image":"/api/pages/Comics/Book/2?images=direct","thumb":"/api/thumbs/Comics/Book/2?images=direct"}
+		]
+	}`)
+}
+
+func TestOriginalPageDoesNotServeHTMLDisguisedAsAnImage(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "Book/p1.jpg", []byte("<!DOCTYPE html>"))
+	assertJSON(t, get(t, previewHandler(root, t.TempDir()), "/api/pages/Comics/Book/0", nil), http.StatusUnprocessableEntity, `{"error":"unreadable"}`)
+}
+
 func TestArchiveFlattensVisibleImagesAcrossChaptersInNaturalOrder(t *testing.T) {
 	root := t.TempDir()
 	writeZIP(t, root, "Chapters.cbz", []string{

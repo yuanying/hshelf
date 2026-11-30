@@ -27,10 +27,11 @@ func TestThumbPreservesTheShapeOfADirectPage(t *testing.T) {
 	}
 }
 
-func TestCoverUsesCenterOfTheFirstPageInNaturalOrder(t *testing.T) {
+func TestCoverUsesCenterOfTheFirstReadablePageInNaturalOrder(t *testing.T) {
 	root := t.TempDir()
 	writeFile(t, root, "Book/p10.png", pngPage(t))
 	writeFile(t, root, "Book/p2.png", stripedPage(t))
+	writeFile(t, root, "Book/p1.jpg", []byte("<!DOCTYPE html>"))
 	h := previewHandler(root, t.TempDir())
 	cover := decodePreview(t, get(t, h, "/api/cover/Comics/Book", nil))
 	if got := cover.Bounds().Size(); got != (image.Point{X: 288, Y: 384}) {
@@ -148,10 +149,19 @@ func TestConcurrentCoverRequestsReceiveCompleteImages(t *testing.T) {
 	}
 }
 
-func TestThumbRejectsACorruptImage(t *testing.T) {
+func TestUnreadableThumbnailReturnsPlaceholderArtwork(t *testing.T) {
 	root := t.TempDir()
-	writeFile(t, root, "Book/p1.png", []byte("not a PNG"))
-	assertJSON(t, get(t, previewHandler(root, t.TempDir()), "/api/thumbs/Comics/Book/0", nil), http.StatusUnprocessableEntity, `{"error":"unreadable"}`)
+	writeFile(t, root, "Book/p1.jpg", []byte("<!DOCTYPE html>"))
+	w := get(t, previewHandler(root, t.TempDir()), "/api/thumbs/Comics/Book/0", nil)
+	if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "image/svg+xml" || !bytes.Contains(w.Body.Bytes(), []byte("<svg")) {
+		t.Errorf("fallback artwork = %d %q %s", w.Code, w.Header().Get("Content-Type"), w.Body.String())
+	}
+}
+
+func TestCoverWithNoReadablePagesReturnsUnprocessableEntity(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "Book/p1.jpg", []byte("<!DOCTYPE html>"))
+	assertJSON(t, get(t, previewHandler(root, t.TempDir()), "/api/cover/Comics/Book", nil), http.StatusUnprocessableEntity, `{"error":"unreadable"}`)
 }
 
 func previewHandler(root, cache string) http.Handler {
