@@ -1,7 +1,7 @@
 # 0003. サムネイルと表紙を要求時に生成してキャッシュする
 
 - Date: 2026-11-29
-- Status: Accepted (partially superseded by ADR-0009)
+- Status: Accepted (partially superseded by ADR-0009 and ADR-0011)
 
 ## Context
 
@@ -27,6 +27,7 @@ hshelf 1.x は画像を縮小してサムネイルをキャッシュする。2.0
 ## Related ADRs
 
 - Superseded in part by: [ADR-0009 フォルダのページ列に動画を含める](0009-include-videos-in-folder-books.md)。対象は旧 Decision 項 2（表紙と再利用）のうち、表紙の対象を画像に限っていた方針。
+- Superseded in part by: [ADR-0011 表紙を先頭のフォルダの枝で探し、探索結果を覚える](0011-find-covers-down-the-first-folder-branch.md)。対象は Decision 項 2（表紙と再利用）のうち、既存の本のページだけでは表紙が見つからない場合の扱い。生成キャッシュの同一性は変えない。
 - Related: [ADR-0001 hshelf 2.0.0 を Go と Preact で書き直す](0001-rewrite-as-go-and-preact.md)
 - Related: [ADR-0002 複数ルートのフォルダと ZIP を本棚で扱う](0002-model-library-as-roots-and-books.md)
 - Related: [ADR-0005 フラグと環境変数で設定し Go から直接配信する](0005-configure-and-serve-directly.md)

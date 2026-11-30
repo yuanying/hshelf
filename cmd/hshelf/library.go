@@ -100,25 +100,19 @@ func (api libraryAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	direct := r.URL.Query().Get("images") == "direct"
-	var book *library.Book
-	var err error
 	if route == "cover" {
-		book, err = api.OpenCover(id)
-	} else {
-		book, err = api.OpenBook(id, direct)
+		api.serveCover(w, r, id)
+		return
 	}
+	direct := r.URL.Query().Get("images") == "direct"
+	book, err := api.OpenBook(id, direct)
 	if err != nil {
 		bookError(w, err)
 		return
 	}
 	defer book.Close()
-	switch route {
-	case "books":
+	if route == "books" {
 		serveBook(w, id, book, direct)
-		return
-	case "cover":
-		api.serveCover(w, r, book)
 		return
 	}
 	if index >= len(book.Pages) {

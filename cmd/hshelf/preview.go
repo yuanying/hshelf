@@ -53,13 +53,13 @@ type previewSource struct {
 
 const unreadablePlaceholder = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" viewBox="0 0 160 90"><rect width="160" height="90" fill="#26313d"/><circle cx="80" cy="45" r="24" fill="#435464"/><path d="M80 31v17m0 7v4" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>`
 
-func (api libraryAPI) serveCover(w http.ResponseWriter, r *http.Request, book *library.Book) {
-	for index, page := range book.Pages {
-		if api.servePreview(w, r, page, index, coverPreview) {
-			return
-		}
+func (api libraryAPI) serveCover(w http.ResponseWriter, r *http.Request, id string) {
+	err := api.OpenCover(id, func(page library.Page, index int) bool {
+		return api.servePreview(w, r, page, index, coverPreview)
+	})
+	if err != nil {
+		bookError(w, err)
 	}
-	bookError(w, library.ErrUnreadable)
 }
 
 func (api libraryAPI) servePreview(w http.ResponseWriter, r *http.Request, page library.Page, index int, kind previewKind) bool {

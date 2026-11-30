@@ -34,11 +34,12 @@ type Entry struct {
 }
 
 type Library struct {
-	roots []config.Root
+	roots  []config.Root
+	covers *coverCache
 }
 
 func New(roots []config.Root) Library {
-	return Library{roots: slices.Clone(roots)}
+	return Library{roots: slices.Clone(roots), covers: &coverCache{}}
 }
 
 func (l Library) RootNames() []string {
@@ -210,23 +211,10 @@ func (l Library) OpenBook(id string, direct bool) (*Book, error) {
 		root.Close()
 		return nil, fs.ErrNotExist
 	}
-	slices.SortStableFunc(contents.pages, func(a, b pageFiles) int { return naturalCompare(a.name(), b.name()) })
+	sortFolderPages(contents.pages)
 	book := &Book{Pages: make([]Page, 0, len(contents.pages)), close: root.Close}
 	for _, files := range contents.pages {
-		page := Page{Name: files.name()}
-		if files.image != "" {
-			page.openImage = func() (*PageSource, error) {
-				file, info, err := openRegular(root, path.Join(rel, files.image))
-				if err != nil {
-					return nil, err
-				}
-				return &PageSource{ReadCloser: file, SourcePath: file.Name(), ModTime: info.ModTime(), SourceSize: info.Size()}, nil
-			}
-		}
-		if files.video != "" {
-			page.Video = &Video{Name: files.video, ContentType: videoContentType(files.video), root: root, rel: path.Join(rel, files.video)}
-		}
-		book.Pages = append(book.Pages, page)
+		book.Pages = append(book.Pages, files.page(root, rel))
 	}
 	return book, nil
 }
@@ -264,6 +252,27 @@ func (p pageFiles) name() string {
 		return p.image
 	}
 	return p.video
+}
+
+func sortFolderPages(pages []pageFiles) {
+	slices.SortStableFunc(pages, func(a, b pageFiles) int { return naturalCompare(a.name(), b.name()) })
+}
+
+func (p pageFiles) page(root *os.Root, rel string) Page {
+	page := Page{Name: p.name()}
+	if p.image != "" {
+		page.openImage = func() (*PageSource, error) {
+			file, info, err := openRegular(root, path.Join(rel, p.image))
+			if err != nil {
+				return nil, err
+			}
+			return &PageSource{ReadCloser: file, SourcePath: file.Name(), ModTime: info.ModTime(), SourceSize: info.Size()}, nil
+		}
+	}
+	if p.video != "" {
+		page.Video = &Video{Name: p.video, ContentType: videoContentType(p.video), root: root, rel: path.Join(rel, p.video)}
+	}
+	return page
 }
 
 type directory struct {
