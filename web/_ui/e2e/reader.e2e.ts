@@ -93,6 +93,15 @@ test("opens a marked video page in the reader's native player", async ({ page })
   await expect(player.getByRole("link", { name: "動画をダウンロード" })).toBeVisible();
 });
 
+test("an unreadable page is a stop that you can turn past", async ({ page }) => {
+  await page.goto("/read/Samples/Damaged?page=0");
+  await expect(page.getByRole("img", { name: "ページ 1: p1.jpg" })).toBeInViewport({ ratio: 0.9 });
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByText("この画像は読めません")).toBeInViewport({ ratio: 0.9 });
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("img", { name: "ページ 3: p3.jpg" })).toBeInViewport({ ratio: 0.9 });
+});
+
 test("continue reading restores the page after leaving the reader", async ({ page }) => {
   await page.goto(`/read${copperSky}?page=0`);
   await expect(page.getByRole("img", { name: "ページ 1: p1.png" })).toBeInViewport({ ratio: 0.9 });

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -50,48 +51,79 @@ type previewSource struct {
 	pixels        func() (io.Reader, error)
 }
 
-func (api libraryAPI) servePreview(w http.ResponseWriter, r *http.Request, page library.Page, index int, kind previewKind) {
-	var input previewSource
-	if page.HasImage() {
-		source, err := page.OpenImage()
-		if err != nil {
-			bookError(w, err)
+const unreadablePlaceholder = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" viewBox="0 0 160 90"><rect width="160" height="90" fill="#26313d"/><circle cx="80" cy="45" r="24" fill="#435464"/><path d="M80 31v17m0 7v4" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>`
+
+func (api libraryAPI) serveCover(w http.ResponseWriter, r *http.Request, book *library.Book) {
+	for index, page := range book.Pages {
+		if api.servePreview(w, r, page, index, coverPreview) {
 			return
 		}
-		defer source.Close()
-		input = previewSource{path: source.SourcePath, version: "jpeg-v1", mtime: source.ModTime, size: source.SourceSize,
-			pixels: func() (io.Reader, error) { return source, nil }}
-	} else {
-		video, info, err := page.Video.Open()
-		if err != nil {
-			bookError(w, err)
-			return
-		}
-		defer video.Close()
-		input = previewSource{path: video.Name(), version: "video-jpeg-v1", mtime: info.ModTime(), size: info.Size(),
-			pixels: func() (io.Reader, error) { return extractVideoFrame(api.previews.ffmpeg, video) }}
 	}
+	bookError(w, library.ErrUnreadable)
+}
 
-	file, key, err := api.previews.open(input, page.Name, index, kind)
-	if err != nil {
-		switch {
-		case !page.HasImage() && (errors.Is(err, errNoVideoFrame) || errors.Is(err, library.ErrUnreadable)):
-			serveVideoPlaceholder(w, r)
-		case errors.Is(err, library.ErrUnreadable):
-			bookError(w, err)
-		default:
-			log.Printf("preview cache: %v", err)
-			apiError(w, http.StatusInternalServerError, "cache_unavailable")
+func (api libraryAPI) servePreview(w http.ResponseWriter, r *http.Request, page library.Page, index int, kind previewKind) bool {
+	file, key, err := api.openPagePreview(page, index, kind)
+	switch {
+	case errors.Is(err, errNoVideoFrame):
+		servePreviewIcon(w, r, videoPlaceholder)
+	case errors.Is(err, library.ErrUnreadable):
+		if kind == coverPreview {
+			return false
 		}
-		return
+		servePreviewIcon(w, r, unreadablePlaceholder)
+	case err != nil:
+		log.Printf("preview cache: %v", err)
+		apiError(w, http.StatusInternalServerError, "cache_unavailable")
+	default:
+		defer file.Close()
+		w.Header().Set("Cache-Control", "private, no-cache")
+		w.Header().Set("ETag", `"`+key+`"`)
+		w.Header().Set("Content-Type", "image/jpeg")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		http.ServeContent(w, r, "", time.Time{}, file)
 	}
-	defer file.Close()
+	return true
+}
 
-	w.Header().Set("Cache-Control", "private, no-cache")
-	w.Header().Set("ETag", `"`+key+`"`)
-	w.Header().Set("Content-Type", "image/jpeg")
+func servePreviewIcon(w http.ResponseWriter, r *http.Request, icon string) {
+	w.Header().Set("Content-Type", "image/svg+xml")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	http.ServeContent(w, r, "", time.Time{}, file)
+	w.Header().Set("Cache-Control", "no-store")
+	http.ServeContent(w, r, "", time.Time{}, strings.NewReader(icon))
+}
+
+func (api libraryAPI) openPagePreview(page library.Page, index int, kind previewKind) (*os.File, string, error) {
+	if page.HasImage() {
+		file, key, err := api.openImagePreview(page, index, kind)
+		if !errors.Is(err, library.ErrUnreadable) || page.Video == nil {
+			return file, key, err
+		}
+	}
+
+	video, info, err := page.Video.Open()
+	if err != nil {
+		return nil, "", library.ErrUnreadable
+	}
+	defer video.Close()
+	input := previewSource{path: video.Name(), version: "video-jpeg-v1", mtime: info.ModTime(), size: info.Size(),
+		pixels: func() (io.Reader, error) { return extractVideoFrame(api.previews.ffmpeg, video) }}
+	file, key, err := api.previews.open(input, page.Name, index, kind)
+	if errors.Is(err, library.ErrUnreadable) {
+		return nil, "", errNoVideoFrame
+	}
+	return file, key, err
+}
+
+func (api libraryAPI) openImagePreview(page library.Page, index int, kind previewKind) (*os.File, string, error) {
+	source, err := page.OpenImage()
+	if err != nil {
+		return nil, "", library.ErrUnreadable
+	}
+	defer source.Close()
+	input := previewSource{path: source.SourcePath, version: "jpeg-v1", mtime: source.ModTime, size: source.SourceSize,
+		pixels: func() (io.Reader, error) { return source, nil }}
+	return api.previews.open(input, page.Name, index, kind)
 }
 
 func (c *previewCache) open(source previewSource, name string, index int, kind previewKind) (*os.File, string, error) {

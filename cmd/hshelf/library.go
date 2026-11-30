@@ -39,9 +39,9 @@ type bookPage struct {
 	Index  int              `json:"index"`
 	Kind   library.PageKind `json:"kind"`
 	Name   string           `json:"name"`
-	Width  int              `json:"width"`
-	Height int              `json:"height"`
-	Image  string           `json:"image"`
+	Width  int              `json:"width,omitempty"`
+	Height int              `json:"height,omitempty"`
+	Image  string           `json:"image,omitempty"`
 	Thumb  string           `json:"thumb"`
 	Video  string           `json:"video,omitempty"`
 }
@@ -113,8 +113,12 @@ func (api libraryAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer book.Close()
-	if route == "books" {
+	switch route {
+	case "books":
 		serveBook(w, id, book, direct)
+		return
+	case "cover":
+		api.serveCover(w, r, book)
 		return
 	}
 	if index >= len(book.Pages) {
@@ -129,8 +133,6 @@ func (api libraryAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		serveVideo(w, r, page.Video)
 	case "thumbs":
 		api.servePreview(w, r, page, index, thumbPreview)
-	case "cover":
-		api.servePreview(w, r, page, index, coverPreview)
 	}
 }
 
@@ -210,17 +212,14 @@ func serveBook(w http.ResponseWriter, id string, book *library.Book, direct bool
 	for i, page := range book.Pages {
 		suffix := base + strconv.Itoa(i) + query
 		item := bookPage{Index: i, Kind: page.Kind(), Name: page.Name, Thumb: "/api/thumbs" + suffix}
-		if page.HasImage() {
-			cfg, err := pageDimensions(page)
-			if err != nil {
-				bookError(w, err)
-				return
-			}
+		if cfg, err := pageDimensions(page); err == nil {
 			item.Width, item.Height = cfg.Width, cfg.Height
 			item.Image = "/api/pages" + suffix
-		} else {
+		} else if page.Video != nil {
 			item.Width, item.Height = 16, 9
 			item.Image = item.Thumb
+		} else {
+			item.Kind = "unreadable"
 		}
 		if page.Video != nil {
 			item.Video = "/api/videos" + suffix
@@ -241,7 +240,7 @@ func pageDimensions(page library.Page) (image.Config, error) {
 	}
 	defer source.Close()
 	cfg, _, err := image.DecodeConfig(source)
-	if err != nil {
+	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 {
 		return image.Config{}, library.ErrUnreadable
 	}
 	return cfg, nil

@@ -67,7 +67,9 @@ function Reader({ book, bookRef, target, initial, firstPage }: {
   const last = book.pages.length - 1;
   const page = anchor.kind === "page" ? anchor.index : last;
   const end = anchor.kind === "end";
-  const layout = useMemo(() => layoutPages(book.pages, viewport, reading.effective), [book, viewport, reading]);
+  const layout = useMemo(() => layoutPages(
+    book.pages.map(item => item.kind === "unreadable" ? { width: 16, height: 9 } : item), viewport, reading.effective,
+  ), [book, viewport, reading]);
   const { stops } = layout;
   const active = end ? stops.length : stops.findIndex(stop => stop.pages.includes(page));
   const { width } = viewport;
@@ -260,6 +262,9 @@ function Reader({ book, bookRef, target, initial, firstPage }: {
                   const box = layout.pages[index];
                   const item = book.pages[index];
                   const style = { left: `${box.x - stop.x}px`, width: `${box.width}px`, height: `${box.height}px` };
+                  if (item.kind === "unreadable") {
+                    return <div key={index} className="reader-sheet unreadable-sheet" style={style}>この画像は読めません</div>;
+                  }
                   const visible = stop.pages.includes(page) && !end;
                   const image = {
                     src: item.image, alt: `ページ ${index + 1}: ${item.name}`,

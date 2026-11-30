@@ -27,6 +27,19 @@ func TestVideoWithMatchingImageUsesTheImagePage(t *testing.T) {
 	}`)
 }
 
+func TestVideoWithUnreadablePosterKeepsItsVideoLink(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "Book/p1.jpg", []byte("<!DOCTYPE html>"))
+	writeFile(t, root, "Book/p1.mp4", nil)
+	h := previewHandler(root, t.TempDir())
+	assertJSON(t, get(t, h, "/api/books/Comics/Book", nil), http.StatusOK, `{
+		"path":"/Comics/Book","title":"Book","pages":[
+			{"index":0,"kind":"video","name":"p1.jpg","width":16,"height":9,
+			 "image":"/api/thumbs/Comics/Book/0","thumb":"/api/thumbs/Comics/Book/0","video":"/api/videos/Comics/Book/0"}
+		]
+	}`)
+}
+
 func TestStandaloneVideoSortsAmongImages(t *testing.T) {
 	root := t.TempDir()
 	writeFile(t, root, "Book/p1.png", pngPage(t))

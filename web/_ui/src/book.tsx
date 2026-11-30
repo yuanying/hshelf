@@ -43,14 +43,15 @@ function PageList({ book, bookRef, from }: { book: Book; bookRef: BookRef; from?
         <ol className="thumb-grid" role="list" aria-label="ページ一覧">
           {book.pages.map(page => {
             const current = page.index === markedPage;
-            const wide = page.width > page.height;
+            const wide = page.kind !== "unreadable" && page.width > page.height;
             const number = pageNumber(page.index);
+            const kindLabel = page.kind === "video" ? "動画" : page.kind === "unreadable" ? "読めない画像" : "";
             return (
               <li key={page.index} className={wide ? "thumb-wide" : undefined}>
                 <Link
                   href={readerHref(bookRef, page.index)}
                   className="thumb"
-                  aria-label={`ページ ${number}${current ? "、直前のページ" : ""}${wide ? "、横長" : ""}${page.kind === "video" ? "、動画" : ""}`}
+                  aria-label={`ページ ${number}${current ? "、直前のページ" : ""}${wide ? "、横長" : ""}${kindLabel ? `、${kindLabel}` : ""}`}
                   aria-current={current ? "true" : undefined}
                   ref={current ? previous : undefined}
                 >
