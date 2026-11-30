@@ -27,17 +27,20 @@ function PageList({ book, bookRef, from }: { book: Book; bookRef: BookRef; from?
     <>
       <header className="page-head">
         <Breadcrumbs parents={parents} current={title} />
-        <div className="page-heading">
-          <div className="page-title">
-            <h1>ページ一覧</h1>
-            <span>{book.pages.length} ページ</span>
+        <div className="section-head book-heading">
+          {first && <div className="book-cover"><Artwork src={first.thumb} /></div>}
+          <div className="book-summary">
+            <p className="eyebrow">03 / Page index</p>
+            <h1>{title}</h1>
+            <p className="subtitle">{book.pages.length} ページ{markedPage !== undefined && ` · 直前のページ ${pageNumber(markedPage)}`}</p>
           </div>
           <div className="page-actions">
-            <Link className="action" href={parent ? shelfHref(parent.path) : "/"}>作品一覧</Link>
             {saved !== undefined && first && <Link className="action primary" href={readerHref(bookRef)}>続きから読む</Link>}
             {first && <Link className={saved === undefined ? "action primary" : "action"} href={readerHref(bookRef, first.index)}>最初から読む</Link>}
+            <Link className="action" href={parent ? shelfHref(parent.path) : "/"}>作品一覧</Link>
           </div>
         </div>
+        <div className="section-rule"><h2>ページ一覧</h2><span>サムネイルから開く</span></div>
       </header>
       {book.pages.length > 0 ? (
         <ol className="thumb-grid" role="list" aria-label="ページ一覧">
@@ -55,9 +58,15 @@ function PageList({ book, bookRef, from }: { book: Book; bookRef: BookRef; from?
                   aria-current={current ? "true" : undefined}
                   ref={current ? previous : undefined}
                 >
-                  <Artwork src={page.thumb} />
-                  {page.kind === "video" && <span className="play-mark" aria-hidden="true">▶</span>}
-                  <span className="thumb-caption">{number}{current ? " · 直前のページ" : ""}</span>
+                  <span className="thumb-image">
+                    <Artwork src={page.thumb} />
+                    {page.kind === "video" && <span className="play-mark" aria-hidden="true">▶</span>}
+                  </span>
+                  <span className="thumb-caption">
+                    <span>{number}</span>
+                    {current && <span className="bookmark">直前のページ</span>}
+                    {(kindLabel || wide) && <span>{kindLabel || "横長"}</span>}
+                  </span>
                 </Link>
               </li>
             );

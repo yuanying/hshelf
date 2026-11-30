@@ -283,6 +283,7 @@ function Reader({ book, bookRef, target, initial, firstPage }: {
             ))}
             <section className="reader-stop reader-end" aria-label="読了" inert={!end} style={{ left: `${endX}px`, width: `${width}px` }}>
               <div>
+                <p className="eyebrow" aria-hidden="true">End of book</p>
                 <h2>読了</h2>
                 <p>{title}</p>
                 <Link className="action primary" href={bookHref(bookRef, last)}>ページ一覧に戻る</Link>{" "}
@@ -295,7 +296,10 @@ function Reader({ book, bookRef, target, initial, firstPage }: {
       <button type="button" className="action reader-toggle visually-hidden" aria-expanded={controls}
         onClick={() => setControls(visible => !visible)}>{controls ? "操作パネルを閉じる" : "操作パネルを開く"}</button>
       <header className="reader-overlay reader-top" hidden={!controls}>
-        <h1>{title}</h1>
+        <div className="reader-title">
+          <p className="eyebrow" aria-hidden="true">04 / Reader</p>
+          <h1>{title}</h1>
+        </div>
         <div className="reader-actions">
           <Link className="action" href={list}>← ページ一覧</Link>
           <Link className="action" href={shelf}>作品一覧</Link>

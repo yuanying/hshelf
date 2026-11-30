@@ -71,6 +71,30 @@ test("keeps the API's shelf order and identifies each type of entry", async () =
   });
 });
 
+test("finds entries by name within the current folder", async () => {
+  await open("/shelf/Comics", {
+    "/api/entries/Comics": {
+      path: "/Comics",
+      breadcrumbs: [{ name: "Comics", path: "/Comics" }],
+      entries: ["Harbor.cbz", "Forest.cbz"].map(name => ({
+        name, path: `/Comics/${name}`, kind: "archive", pageCount: 3, cover: null,
+      })),
+    },
+  });
+
+  const search = await vi.waitFor(() => {
+    const input = container.querySelector<HTMLInputElement>('input[type="search"]');
+    if (!input) throw new Error("Name search did not appear");
+    return input;
+  });
+  act(() => {
+    search.value = "harbor";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const list = container.querySelector('ul[aria-label="フォルダの中身"]');
+  expect([...list!.querySelectorAll("strong")].map(item => item.textContent)).toEqual(["Harbor.cbz"]);
+});
+
 test("replaces a failed cover with a placeholder but keeps the root link", async () => {
   await open("/", {
     "/api/roots": { roots: [{ name: "Gallery", path: "/Gallery", cover: "/api/cover/Gallery" }] },

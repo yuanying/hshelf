@@ -41,8 +41,8 @@ export function App() {
         <a href="#main" className="skip">本文へ</a>
         <header className="topbar">
           <div className="bar-inner">
-            <Link href="/" className="brand"><span aria-hidden="true">▥</span> hshelf</Link>
-            <span className="edition">資料室</span>
+            <Link href="/" className="brand"><span className="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span> hshelf</Link>
+            <span className="edition">PRIVATE LIBRARY</span>
           </div>
         </header>
       </>}
