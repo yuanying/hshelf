@@ -4,8 +4,9 @@ import { api, type Book, type BookRef, type Page, type ReadingState } from "./ap
 import { bookTitle, readBookSettings, usePositionWriter } from "./book-reading";
 import { layoutPages } from "./reader-layout";
 import { ReadingDialog } from "./reading-dialog";
+import { rememberBook } from "./recent";
 import { bookAncestors, bookHref, shelfHref } from "./routes";
-import { Link, RequestMessage, useRequest } from "./ui";
+import { Link, RequestMessage, TitleText, useRequest } from "./ui";
 
 type Anchor = { kind: "page"; index: number } | { kind: "end" };
 type Drag = { id: number; x: number; scrollLeft: number; moved: boolean };
@@ -27,7 +28,7 @@ export function ReaderScreen({ bookRef, page }: { bookRef: BookRef; page?: numbe
       firstPage={Math.min(firstPage, book.pages.length - 1)} />;
   }
   return (
-    <div className="page-head">
+    <div className="empty-state">
       <h1>リーダー</h1>
       {resource.kind === "ready"
         ? <p className="notice">この本にはページがありません。</p>
@@ -150,6 +151,11 @@ function Reader({ book, bookRef, target, initial, firstPage }: {
     if (stage.current) stage.current.scrollLeft = scrollTarget(active);
     return () => window.clearTimeout(settleTimer.current);
   }, [layout, active]);
+
+  useEffect(() => {
+    rememberBook({ path: bookRef.path, images: bookRef.images, title, page, total: book.pages.length,
+      cover: book.pages[0].thumb, openedAt: Date.now() });
+  }, [page]);
 
   useEffect(() => {
     if (firstPage !== initial.position?.page) savePosition(firstPage);
@@ -282,11 +288,15 @@ function Reader({ book, bookRef, target, initial, firstPage }: {
               </div>
             ))}
             <section className="reader-stop reader-end" aria-label="読了" inert={!end} style={{ left: `${endX}px`, width: `${width}px` }}>
-              <div>
+              <div className="end-card">
+                <p className="end-mark" aria-hidden="true">✓</p>
                 <h2>読了</h2>
-                <p>{title}</p>
-                <Link className="action primary" href={bookHref(bookRef, last)}>ページ一覧に戻る</Link>{" "}
-                <Link className="action" href={shelf}>本棚に戻る</Link>
+                <p className="end-title">{title}</p>
+                <p className="end-pages">{book.pages.length} ページ</p>
+                <div className="end-actions">
+                  <Link className="action primary" href={bookHref(bookRef, last)}>ページ一覧に戻る</Link>
+                  <Link className="action" href={shelf}>本棚に戻る</Link>
+                </div>
               </div>
             </section>
           </div>
@@ -295,28 +305,36 @@ function Reader({ book, bookRef, target, initial, firstPage }: {
       <button type="button" className="action reader-toggle visually-hidden" aria-expanded={controls}
         onClick={() => setControls(visible => !visible)}>{controls ? "操作パネルを閉じる" : "操作パネルを開く"}</button>
       <header className="reader-overlay reader-top" hidden={!controls}>
-        <h1>{title}</h1>
+        <Link className="rbtn rbtn-back" href={list}>← ページ一覧</Link>
+        <h1><TitleText text={title} /></h1>
         <div className="reader-actions">
-          <Link className="action" href={list}>← ページ一覧</Link>
-          <Link className="action" href={shelf}>作品一覧</Link>
-          <button type="button" className="action" onClick={() => setSettings(true)}>この本の読み方</button>
-          {canFullscreen && <button type="button" className="action" onClick={() => void toggleFullscreen()}>
+          <Link className="rbtn" href={shelf}><span aria-hidden="true" className="rbtn-icon">▤</span>作品一覧</Link>
+          <button type="button" className="rbtn" onClick={() => setSettings(true)}>
+            <span aria-hidden="true" className="rbtn-icon">⚙</span>この本の読み方
+          </button>
+          {canFullscreen && <button type="button" className="rbtn" onClick={() => void toggleFullscreen()}>
+            <span aria-hidden="true" className="rbtn-icon">{fullscreen ? "⤡" : "⤢"}</span>
             {fullscreen ? "フルスクリーンを終了" : "フルスクリーン"}
           </button>}
         </div>
       </header>
       <footer className="reader-overlay reader-bottom" hidden={!controls}>
-        <div className="reader-scrubber">
-          <button type="button" className="action" aria-label="左へ送る" disabled={rtl ? end : active === 0}
-            onClick={() => goToStop(active + (rtl ? 1 : -1))}>←</button>
-          <input type="range" min={1} max={book.pages.length} value={page + 1} dir={direction}
-            aria-label="ページ位置" aria-valuetext={count} onInput={event => selectPage(Number(event.currentTarget.value) - 1)} />
-          <output>{count}</output>
-          <button type="button" className="action" aria-label="右へ送る" disabled={rtl ? active === 0 : end}
-            onClick={() => goToStop(active + (rtl ? -1 : 1))}>→</button>
+        <div className="reader-dock">
+          <div className="reader-scrubber">
+            <button type="button" className="rbtn rbtn-step" aria-label="左へ送る" disabled={rtl ? end : active === 0}
+              onClick={() => goToStop(active + (rtl ? 1 : -1))}>←</button>
+            <input type="range" min={1} max={book.pages.length} value={page + 1} dir={direction}
+              aria-label="ページ位置" aria-valuetext={count} onInput={event => selectPage(Number(event.currentTarget.value) - 1)} />
+            <button type="button" className="rbtn rbtn-step" aria-label="右へ送る" disabled={rtl ? active === 0 : end}
+              onClick={() => goToStop(active + (rtl ? -1 : 1))}>→</button>
+          </div>
+          <div className="reader-status">
+            <output className="reader-count">{end ? `読了 / ${book.pages.length}` : count}</output>
+            <span className="reader-binding">{rtl ? "右綴じ" : "左綴じ"}</span>
+            <p className="reader-hint">中央で操作パネル · 左右の端・ドラッグ・矢印キーで送る · F でフルスクリーン</p>
+          </div>
+          {positionError && <p role="alert" className="reader-error">読みかけ位置を保存できませんでした。</p>}
         </div>
-        <p className="reader-hint">中央を押すと操作を表示。左右の端、ドラッグ、矢印キーでページを送れます。</p>
-        {positionError && <p role="alert">読みかけ位置を保存できませんでした。</p>}
       </footer>
       {settings && <ReadingDialog target={target} title={title} scope="book" initial={reading}
         onSaved={setReading} onClose={() => setSettings(false)} />}
@@ -336,8 +354,8 @@ function VideoDialog({ page, onClose }: { page: VideoPage; onClose: () => void }
       <video controls autoPlay playsInline src={page.video} poster={page.image} onError={() => setFailed(true)} />
       {failed && <p role="status">このブラウザでは動画を再生できません。</p>}
       <form method="dialog" className="video-dialog-actions">
-        <a className="action" href={page.video} download>動画をダウンロード</a>
-        <button className="action" type="submit">閉じる</button>
+        <a className="action ghost" href={page.video} download>動画をダウンロード</a>
+        <button className="action primary" type="submit">閉じる</button>
       </form>
     </dialog>
   );

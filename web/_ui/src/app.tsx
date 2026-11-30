@@ -3,7 +3,7 @@ import { BookScreen } from "./book";
 import { ReaderScreen } from "./reader";
 import { bookHref, parseRoute, readerHref } from "./routes";
 import { Library } from "./shelf";
-import { Link } from "./ui";
+import { Link, TopBar } from "./ui";
 
 export function App() {
   const [url, setUrl] = useState(() => new URL(location.href));
@@ -37,20 +37,15 @@ export function App() {
 
   return (
     <div onClick={navigate}>
-      {route.kind !== "reader" && <>
-        <a href="#main" className="skip">本文へ</a>
-        <header className="topbar">
-          <div className="bar-inner">
-            <Link href="/" className="brand"><span aria-hidden="true">▥</span> hshelf</Link>
-            <span className="edition">資料室</span>
-          </div>
-        </header>
-      </>}
-      <main id="main" ref={main} tabIndex={-1} className={route.kind === "book" ? "page-view" : "catalog-view"}>
+      {route.kind !== "reader" && <a href="#main" className="skip">本文へ</a>}
+      <main id="main" ref={main} tabIndex={-1} className={`view-${route.kind}`}>
         {(route.kind === "roots" || route.kind === "shelf") && <Library path={route.kind === "shelf" ? route.path : undefined} />}
         {route.kind === "book" && <BookScreen key={bookHref(route.book)} route={route} />}
         {route.kind === "reader" && <ReaderScreen key={readerHref(route.book, route.page)} bookRef={route.book} page={route.page} />}
-        {route.kind === "not-found" && <><h1>ページが見つかりません</h1><Link href="/">本棚へ戻る</Link></>}
+        {route.kind === "not-found" && <>
+          <TopBar />
+          <div className="empty-state"><h1>ページが見つかりません</h1><Link className="action primary" href="/">本棚へ戻る</Link></div>
+        </>}
       </main>
     </div>
   );

@@ -71,6 +71,31 @@ test("keeps the API's shelf order and identifies each type of entry", async () =
   });
 });
 
+// 数百冊のフォルダで名前から探せること。全角・半角や大文字・小文字の違いで取りこぼさない。
+test("narrows a folder to the entries whose names contain the typed words", async () => {
+  await open("/shelf/Comics", {
+    "/api/entries/Comics": {
+      path: "/Comics",
+      breadcrumbs: [{ name: "Comics", path: "/Comics" }],
+      entries: ["Night Train 01.zip", "Ｎｉｇｈｔ Train 02.zip", "Atlas.zip"].map(name => (
+        { kind: "archive", name, path: `/Comics/${name}`, pageCount: 3, cover: null })),
+    },
+  });
+  const input = await vi.waitFor(() => {
+    const element = container.querySelector<HTMLInputElement>('input[type="search"]');
+    if (!element) throw new Error("filter did not appear");
+    return element;
+  });
+
+  act(() => {
+    input.value = "night  TRAIN";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
+  const names = [...container.querySelectorAll('ul[aria-label="フォルダの中身"] strong')].map(item => item.textContent);
+  expect(names).toEqual(["Night Train 01.zip", "Ｎｉｇｈｔ Train 02.zip"]);
+});
+
 test("replaces a failed cover with a placeholder but keeps the root link", async () => {
   await open("/", {
     "/api/roots": { roots: [{ name: "Gallery", path: "/Gallery", cover: "/api/cover/Gallery" }] },
