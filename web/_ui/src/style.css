@@ -1,18 +1,19 @@
-/* 夜の書架 — 暗い部屋で表紙だけが灯って見える本棚。色は表紙に譲り、UI は灯り色 1 色に絞る。 */
+/* 夜の書架・潮灯り — 夜の書架の暗い地のまま、灯り色を琥珀から青緑 1 色に替えた変種。色は表紙に譲る。 */
 :root {
   color-scheme: dark;
-  --bg: #111316;
-  --surface: #191c21;
-  --raised: #22262c;
-  --hover: #2a2f37;
-  --ink: #ece8e1;
-  --muted: #9ba2ac;
-  --faint: #6c737d;
-  --line: #2c3139;
-  --accent: #f0b354;
-  --accent-ink: #1b1406;
-  --danger: #ef7d6b;
-  --stage: #0a0b0d;
+  --bg: #0e1316;
+  --surface: #151b1f;
+  --raised: #1c2429;
+  --hover: #243036;
+  --ink: #e7ecea;
+  --muted: #97a5a9;
+  --faint: #7a898e;
+  --line: #27333a;
+  --accent: #3ecfbd;
+  --accent-ink: #03211d;
+  --danger: #f27d70;
+  --images: #b9aef2;
+  --stage: #0a0b0c;
   --radius: 10px;
   --target: 2.25rem;
   --gutter: clamp(.75rem, 2.4vw, 2rem);
@@ -318,7 +319,7 @@ img.artwork { object-fit: cover; object-position: 100% 0; }
 .item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .45rem; color: var(--muted); font-size: .76rem; font-variant-numeric: tabular-nums; }
 .kind { padding: 0 .4rem; border: 1px solid var(--line); border-radius: 4px; font-size: .7rem; font-weight: 700; letter-spacing: .04em; }
 .kind-folder { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
-.kind-folder-images { color: #9fd1c1; }
+.kind-folder-images { color: var(--images); border-color: color-mix(in srgb, var(--images) 35%, transparent); }
 .unreadable { color: var(--danger); }
 .item-broken {
   position: absolute;
@@ -352,7 +353,7 @@ img.artwork { object-fit: cover; object-position: 100% 0; }
   height: calc(100% - 10px);
   margin-top: 10px;
 }
-.items-covers .item-folder-images .item-cover { outline: 1px dashed #9fd1c180; outline-offset: -1px; }
+.items-covers .item-folder-images .item-cover { outline: 1px dashed color-mix(in srgb, var(--images) 50%, transparent); outline-offset: -1px; }
 .is-unreadable .item-info { opacity: .75; }
 .is-unreadable .art-placeholder { font-size: 0; }
 
@@ -463,7 +464,8 @@ img.artwork { object-fit: cover; object-position: 100% 0; }
 }
 .thumb:hover { box-shadow: inset 0 0 0 2px var(--muted); }
 .thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.thumb[aria-current] { box-shadow: 0 0 0 3px var(--accent), 0 0 24px color-mix(in srgb, var(--accent) 45%, transparent); }
+/* 青緑の表紙やページに枠が溶けないよう、暗い隙間を挟んだ二重の輪にする */
+.thumb[aria-current] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px var(--accent), 0 0 24px color-mix(in srgb, var(--accent) 45%, transparent); }
 .thumb[aria-current] .thumb-caption { background: var(--accent); color: var(--accent-ink); }
 .thumb-flag {
   position: absolute;
@@ -520,7 +522,7 @@ button.play-mark:hover { background: var(--accent); color: var(--accent-ink); bo
 .reader-rail { position: relative; height: 100%; }
 .reader-stop { position: absolute; inset-block: 0; scroll-snap-align: center; }
 .reader-sheet { position: absolute; top: 50%; transform: translateY(-50%); }
-.unreadable-sheet { display: grid; place-items: center; text-align: center; color: var(--danger); background: #16191d; border: 1px dashed #ef7d6b55; }
+.unreadable-sheet { display: grid; place-items: center; text-align: center; color: var(--danger); background: #131a1d; border: 1px dashed color-mix(in srgb, var(--danger) 33%, transparent); }
 .video-sheet img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .reader-end { display: grid; place-items: center; padding: 1rem; text-align: center; }
 .end-card { display: grid; justify-items: center; gap: .4rem; max-width: 28rem; }
@@ -546,7 +548,7 @@ button.play-mark:hover { background: var(--accent); color: var(--accent-ink); bo
 .reader-overlay {
   position: absolute;
   inset-inline: 0;
-  color: #f2efe9;
+  color: #edf3f1;
   padding-inline: max(var(--gutter), env(safe-area-inset-left)) max(var(--gutter), env(safe-area-inset-right));
   pointer-events: none;
 }
@@ -582,7 +584,7 @@ button.play-mark:hover { background: var(--accent); color: var(--accent-ink); bo
   padding: .3rem .95rem;
   border: 1px solid #ffffff26;
   border-radius: 999px;
-  background: #1d2026e6;
+  background: #182125e6;
   backdrop-filter: blur(10px);
   color: inherit;
   font-size: .88rem;
@@ -610,7 +612,7 @@ button.play-mark:hover { background: var(--accent); color: var(--accent-ink); bo
   padding: .75rem 1rem;
   border: 1px solid #ffffff1f;
   border-radius: 18px;
-  background: #16181ceb;
+  background: #131b1eeb;
   backdrop-filter: blur(14px);
   box-shadow: 0 20px 50px -20px #000;
 }
