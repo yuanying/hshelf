@@ -2,6 +2,7 @@ import type { ComponentChildren, ComponentProps } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ApiError, type NamedPath } from "./api";
 import { shelfHref } from "./routes";
+import { ThemeToggle } from "./theme";
 
 export function Link(props: ComponentProps<"a">) {
   return <a {...props} data-route />;
@@ -40,6 +41,7 @@ export function TopBar({ parents = [], current, children }: { parents?: NamedPat
         </Link>}
         <Breadcrumbs parents={parents} current={current} />
         {children}
+        <ThemeToggle />
       </div>
     </header>
   );

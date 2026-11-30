@@ -5,6 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#111316" />
     <title>hshelf</title>
+    <script>
+      // 描き始める前に配色を決めて、明るい配色でも暗い地が一瞬見えないようにする (src/theme.tsx と同じ規則)。
+      try {
+        var theme = localStorage.getItem("hshelf.theme");
+        if (theme !== "light" && theme !== "dark") theme = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+        document.documentElement.dataset.theme = theme;
+      } catch (error) {}
+    </script>
   </head>
   <body>
     <div id="app"></div>

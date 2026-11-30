@@ -1,5 +1,7 @@
-/* 夜の書架 — 暗い部屋で表紙だけが灯って見える本棚。色は表紙に譲り、UI は灯り色 1 色に絞る。 */
-:root {
+/* 夜と昼の書架 — 夜の書架に、対になる昼の配色を足した。UI は灯り色 1 色に絞り、色は表紙に譲る。
+   既定は OS の設定に従い、上端のバーの切り替えで選んだものを優先する (src/theme.tsx が <html data-theme> を決める)。
+   リーダーはどちらの配色でも暗い地のまま (.reader に夜の色を当て直す)。 */
+:root, .reader {
   color-scheme: dark;
   --bg: #111316;
   --surface: #191c21;
@@ -7,11 +9,45 @@
   --hover: #2a2f37;
   --ink: #ece8e1;
   --muted: #9ba2ac;
-  --faint: #6c737d;
+  --faint: #80878f;
   --line: #2c3139;
+  --field: #3f4650;
   --accent: #f0b354;
   --accent-ink: #1b1406;
+  --accent-mix: #fff;
   --danger: #ef7d6b;
+  --veil: #1a0f0ecc;
+  --teal: #9fd1c1;
+  --stack-1: var(--raised);
+  --stack-2: var(--hover);
+  --well: #0a0b0d;
+  --shadow: #000;
+}
+/* 昼の書架: 生成りの紙の地に墨の文字。灯り色は紙の上で読める濃さ (焦がした琥珀) まで落とす。 */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f5f2ec;
+  --surface: #fffdf9;
+  --raised: #ebe6dd;
+  --hover: #e1dacf;
+  --ink: #1f1c18;
+  --muted: #5b554c;
+  --faint: #6a635a;
+  --line: #d9d1c4;
+  --field: #a39a8c;
+  --accent: #94560a;
+  --accent-ink: #fff;
+  --accent-mix: #000;
+  --danger: #b3372a;
+  --veil: #fbe9e5db;
+  --teal: #2c6e5c;
+  --stack-1: #ddd5c8;
+  --stack-2: #c9bfaf;
+  --well: #e6e0d6;
+  --shadow: #4a3a2366;
+}
+:root {
+  --lamp: #f0b354;
   --stage: #0a0b0d;
   --radius: 10px;
   --target: 2.25rem;
@@ -97,6 +133,23 @@ button, input, select { font: inherit; color: inherit; }
 }
 .up:hover { color: var(--accent); border-color: var(--accent); }
 .crumbs { min-width: 0; flex: 1; }
+.theme-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: .35rem;
+  min-width: var(--target);
+  min-height: var(--target);
+  padding: 0 .75rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font-size: .8rem;
+  cursor: pointer;
+}
+.theme-toggle:hover { color: var(--accent); border-color: var(--accent); }
+.theme-mark { color: var(--accent); font-size: 1rem; line-height: 1; }
 .breadcrumbs {
   display: flex;
   align-items: center;
@@ -135,7 +188,7 @@ button, input, select { font: inherit; color: inherit; }
 }
 .action:hover { background: var(--hover); }
 .action.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.action.primary:hover { background: color-mix(in srgb, var(--accent) 88%, #fff); }
+.action.primary:hover { background: color-mix(in srgb, var(--accent) 88%, var(--accent-mix)); }
 .action.ghost { background: transparent; }
 .action.ghost:hover { background: var(--raised); }
 .action:disabled { cursor: default; opacity: .5; }
@@ -210,7 +263,7 @@ img.artwork { object-fit: cover; object-position: 100% 0; }
   overflow: hidden;
   background: var(--surface);
   text-decoration: none;
-  box-shadow: 0 18px 40px -24px #000;
+  box-shadow: 0 18px 40px -24px var(--shadow);
   transition: transform .18s ease;
 }
 .collection::after {
@@ -221,15 +274,17 @@ img.artwork { object-fit: cover; object-position: 100% 0; }
   pointer-events: none;
 }
 .collection:hover { transform: translateY(-3px); }
-.collection:hover .collection-name { color: var(--accent); }
+.collection:hover .collection-name { color: var(--lamp); }
 .collection-name {
   position: absolute;
   z-index: 1;
   inset: auto 1rem 1rem;
   font-size: clamp(1.1rem, 2vw, 1.45rem);
+  color: #f7f3ec;
   font-weight: 750;
   line-height: 1.25;
   overflow-wrap: anywhere;
+  text-shadow: 0 1px 6px #0008;
 }
 
 /* ── フォルダ一覧 ── */
@@ -267,7 +322,7 @@ img.artwork { object-fit: cover; object-position: 100% 0; }
   width: 100%;
   min-height: var(--target);
   padding: .3rem 2.4rem .3rem 2.2rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field);
   border-radius: 999px;
   background: var(--surface);
   outline: none;
@@ -290,7 +345,7 @@ img.artwork { object-fit: cover; object-position: 100% 0; }
 .sort select {
   min-height: var(--target);
   padding: .2rem .6rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field);
   border-radius: 999px;
   background: var(--surface);
 }
@@ -318,14 +373,14 @@ img.artwork { object-fit: cover; object-position: 100% 0; }
 .item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .45rem; color: var(--muted); font-size: .76rem; font-variant-numeric: tabular-nums; }
 .kind { padding: 0 .4rem; border: 1px solid var(--line); border-radius: 4px; font-size: .7rem; font-weight: 700; letter-spacing: .04em; }
 .kind-folder { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
-.kind-folder-images { color: #9fd1c1; }
+.kind-folder-images { color: var(--teal); }
 .unreadable { color: var(--danger); }
 .item-broken {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  background: #1a0f0ecc;
+  background: var(--veil);
   color: var(--danger);
   font-size: 2rem;
 }
@@ -333,8 +388,8 @@ img.artwork { object-fit: cover; object-position: 100% 0; }
 /* 表紙で探す: 表紙を大きく、名前は 2 行まで */
 .items-covers { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.75rem, 1fr)); gap: 1.4rem clamp(.6rem, 1.4vw, 1.1rem); }
 .items-covers .item-link { display: grid; align-content: start; gap: .5rem; }
-.items-covers .item-cover { aspect-ratio: 3 / 4; border-radius: 6px; box-shadow: 0 10px 22px -14px #000; transition: transform .15s ease, box-shadow .15s ease; }
-.items-covers a:hover .item-cover { transform: translateY(-3px); box-shadow: 0 0 0 2px var(--accent), 0 14px 26px -14px #000; }
+.items-covers .item-cover { aspect-ratio: 3 / 4; border-radius: 6px; box-shadow: 0 10px 22px -14px var(--shadow); transition: transform .15s ease, box-shadow .15s ease; }
+.items-covers a:hover .item-cover { transform: translateY(-3px); box-shadow: 0 0 0 2px var(--accent), 0 14px 26px -14px var(--shadow); }
 .items-covers a:hover strong { color: var(--accent); }
 .items-covers .item-info strong {
   display: -webkit-box;
@@ -347,12 +402,12 @@ img.artwork { object-fit: cover; object-position: 100% 0; }
 .items-covers .item-folder .item-cover { overflow: visible; background: none; box-shadow: none; }
 .items-covers .item-folder .item-cover .artwork {
   border-radius: 6px;
-  box-shadow: 5px -5px 0 -1px var(--raised), 10px -10px 0 -2px var(--hover), 0 10px 22px -14px #000;
+  box-shadow: 5px -5px 0 -1px var(--stack-1), 10px -10px 0 -2px var(--stack-2), 0 10px 22px -14px var(--shadow);
   width: calc(100% - 10px);
   height: calc(100% - 10px);
   margin-top: 10px;
 }
-.items-covers .item-folder-images .item-cover { outline: 1px dashed #9fd1c180; outline-offset: -1px; }
+.items-covers .item-folder-images .item-cover { outline: 1px dashed color-mix(in srgb, var(--teal) 50%, transparent); outline-offset: -1px; }
 .is-unreadable .item-info { opacity: .75; }
 .is-unreadable .art-placeholder { font-size: 0; }
 
@@ -389,8 +444,8 @@ img.artwork { object-fit: cover; object-position: 100% 0; }
   display: grid;
   gap: 1.1rem;
 }
-.book-cover { aspect-ratio: 3 / 4; border-radius: 8px; overflow: hidden; background: var(--surface); box-shadow: 0 24px 48px -26px #000; }
-.book-cover img.artwork { object-fit: contain; background: var(--stage); }
+.book-cover { aspect-ratio: 3 / 4; border-radius: 8px; overflow: hidden; background: var(--surface); box-shadow: 0 24px 48px -26px var(--shadow); }
+.book-cover img.artwork { object-fit: contain; background: var(--well); }
 .book-info { display: grid; gap: .65rem; min-width: 0; }
 .kicker { color: var(--accent); font-size: .75rem; font-weight: 700; letter-spacing: .08em; }
 .book-info h1 { font-size: clamp(1.2rem, 2vw, 1.55rem); }
@@ -416,7 +471,7 @@ img.artwork { object-fit: cover; object-position: 100% 0; }
   min-width: 0;
   min-height: var(--target);
   padding: .2rem .8rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field);
   border-radius: 999px;
   background: var(--surface);
   font-variant-numeric: tabular-nums;
@@ -437,7 +492,7 @@ img.artwork { object-fit: cover; object-position: 100% 0; }
   aspect-ratio: 3 / 4;
   border-radius: 5px;
   overflow: hidden;
-  background: var(--stage);
+  background: var(--well);
 }
 .thumb-wide .thumb { aspect-ratio: auto; height: 100%; }
 .thumb img.artwork { object-fit: contain; object-position: center; }
@@ -499,6 +554,7 @@ button.play-mark:hover { background: var(--accent); color: var(--accent-ink); bo
   position: fixed;
   inset: 0;
   background: var(--stage);
+  color: var(--ink);
   outline: none;
   overflow: hidden;
 }
@@ -594,7 +650,7 @@ button.play-mark:hover { background: var(--accent); color: var(--accent-ink); bo
 .rbtn:disabled { opacity: .35; cursor: default; }
 .rbtn-icon { color: var(--accent); }
 .rbtn-back { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.rbtn-back:hover:not(:disabled) { color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 88%, #fff); }
+.rbtn-back:hover:not(:disabled) { color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 88%, var(--accent-mix)); }
 .reader-bottom {
   bottom: 0;
   display: flex;
@@ -632,7 +688,7 @@ button.play-mark:hover { background: var(--accent); color: var(--accent-ink); bo
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 16px;
-  box-shadow: 0 30px 70px -20px #000;
+  box-shadow: 0 30px 70px -20px var(--shadow);
 }
 .reading-dialog::backdrop, .video-dialog::backdrop { background: #000b; backdrop-filter: blur(3px); }
 .reading-dialog h2, .video-dialog h2 { font-size: 1.1rem; margin-bottom: .3rem; }
@@ -643,7 +699,7 @@ button.play-mark:hover { background: var(--accent); color: var(--accent-ink); bo
   width: 100%;
   min-height: 2.5rem;
   padding: .25rem .6rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field);
   border-radius: 8px;
   background: var(--raised);
 }
@@ -654,6 +710,8 @@ button.play-mark:hover { background: var(--accent); color: var(--accent-ink); bo
 @media (max-width: 720px) {
   :root { --bar: 3rem; }
   .brand-name { display: none; }
+  .theme-toggle { justify-content: center; padding: 0; }
+  .theme-label { display: none; }
   .folder-head .action { min-height: 2.4rem; padding-inline: .8rem; font-size: .8rem; }
   .toolbar { gap: .45rem; }
   .filter { flex-basis: 100%; max-width: none; }
