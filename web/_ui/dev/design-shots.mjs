@@ -1,10 +1,12 @@
 // design-shots/ の 8 枚を fake-library から撮り直す。
 //   npx vite --mode fake-library --port 5179 --strictPort &
-//   node dev/design-shots.mjs http://127.0.0.1:5179
+//   node dev/design-shots.mjs http://127.0.0.1:5179 [light|dark]
+// 配色はブラウザの prefers-color-scheme で選ぶ (既定は light。リーダーはどちらでも暗い地)。
 import { chromium } from "@playwright/test";
 import { fileURLToPath } from "node:url";
 
 const base = process.argv[2] ?? "http://127.0.0.1:5179";
+const colorScheme = process.argv[3] === "dark" ? "dark" : "light";
 const out = fileURLToPath(new URL("../design-shots/", import.meta.url));
 const atlas = "/Comics/" + encodeURIComponent("北窓の観測記.cbz");
 const visits = [
@@ -19,7 +21,7 @@ const devices = {
 
 const browser = await chromium.launch();
 for (const [name, options] of Object.entries(devices)) {
-  const context = await browser.newContext({ ...options, deviceScaleFactor: 1, locale: "ja-JP" });
+  const context = await browser.newContext({ ...options, deviceScaleFactor: 1, locale: "ja-JP", colorScheme });
   const page = await context.newPage();
   const shot = async (screen, url, prepare) => {
     await page.goto(base + url);
