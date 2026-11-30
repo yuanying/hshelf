@@ -12,8 +12,8 @@ export function App() {
   const route = parseRoute(url);
   const { theme } = useTheme();
 
-  // リーダーはどちらの配色でも暗い地なので、ブラウザのバーの色も暗いままにする。
-  useEffect(() => { setBarColor(route.kind === "reader" ? "dark" : theme); }, [route.kind, theme]);
+  // リーダーはどちらの配色でも暗い地なので、ブラウザのバーの色もリーダーの地に合わせる。
+  useEffect(() => { setBarColor(theme, route.kind === "reader"); }, [route.kind, theme]);
 
   useEffect(() => {
     function onPopState() {

@@ -5,8 +5,9 @@ export type ThemeChoice = "system" | "light" | "dark";
 export type Theme = "light" | "dark";
 
 const key = "hshelf.theme";
-// <meta name="theme-color"> に出す地の色。style.css の --bg と揃える。
-const barColors: Record<Theme, string> = { dark: "#111316", light: "#f5f2ec" };
+// <meta name="theme-color"> に出す地の色。一覧は style.css の --bg、リーダーは暗い地 (--stage と潮灯りの地) に揃える。
+const barColors: Record<Theme, string> = { dark: "#0e1316", light: "#f4f5f1" };
+const readerBarColors: Record<Theme, string> = { dark: "#0e1316", light: "#14181d" };
 const listeners = new Set<() => void>();
 
 function systemPrefersLight() {
@@ -56,8 +57,9 @@ export function watchSystemTheme() {
   matchMedia("(prefers-color-scheme: light)").addEventListener("change", applyTheme);
 }
 
-export function setBarColor(theme: Theme) {
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", barColors[theme]);
+export function setBarColor(theme: Theme, reader: boolean) {
+  const color = (reader ? readerBarColors : barColors)[theme];
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", color);
 }
 
 export function useTheme(): { choice: ThemeChoice; theme: Theme } {
