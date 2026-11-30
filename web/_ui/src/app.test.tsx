@@ -106,3 +106,48 @@ test("marks the last-read page when returning to the direct images list", async 
     expect(current[0].textContent).toContain("直前のページ");
   });
 });
+
+// 数百冊のフォルダから名前で本を見つけられること（絞り込みが効かなくなる不具合を防ぐ）。
+test("narrows a shelf to the entries whose names match the filter", async () => {
+  await open("/shelf/Comics", {
+    "/api/roots": { roots: [] },
+    "/api/entries/Comics": {
+      path: "/Comics",
+      breadcrumbs: [{ name: "Comics", path: "/Comics" }],
+      entries: [
+        { kind: "archive", name: "Atlas 01.zip", path: "/Comics/Atlas 01.zip", pageCount: 3, cover: null },
+        { kind: "archive", name: "Night Train.cbz", path: "/Comics/Night Train.cbz", pageCount: 7, cover: null },
+        { kind: "archive", name: "Ａｔｌａｓ 02.zip", path: "/Comics/Ａｔｌａｓ 02.zip", pageCount: 5, cover: null },
+      ],
+    },
+  });
+  const filter = await vi.waitFor(() => {
+    const input = container.querySelector<HTMLInputElement>('input[type="search"]');
+    if (!input) throw new Error("filter did not appear");
+    return input;
+  });
+
+  act(() => {
+    filter.value = "atlas";
+    filter.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
+  expect([...container.querySelectorAll('ul[aria-label="フォルダの中身"] strong')].map(item => item.textContent))
+    .toEqual(["Atlas 01.zip", "Ａｔｌａｓ 02.zip"]);
+});
+
+// このブラウザで読みかけた本へ、トップから 1 回で戻れること（栞の記録が一覧に出なくなる不具合を防ぐ）。
+test("offers the books read in this browser on the top screen", async () => {
+  localStorage.setItem("hshelf.bookmarks.v1", JSON.stringify([
+    { path: "/Comics/Atlas.zip", direct: false, title: "Atlas.zip", shelf: "Comics", cover: null, page: 4, total: 30, at: 1 },
+  ]));
+  try {
+    await open("/", { "/api/roots": { roots: [] } });
+
+    const resume = container.querySelector('a[href="/read/Comics/Atlas.zip"]');
+    expect(resume?.textContent).toContain("Atlas.zip");
+    expect(resume?.textContent).toContain("5 / 30");
+  } finally {
+    localStorage.clear();
+  }
+});

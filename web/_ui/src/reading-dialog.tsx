@@ -91,14 +91,14 @@ export function ReadingDialog({ target, title, scope, initial, onSaved, onClose 
           </fieldset>
           {status === "failed" && <p role="alert">読み方を保存できませんでした。もう一度お試しください。</p>}
           <div className="reading-dialog-actions">
-            <button className="action" type="button" disabled={saving} onClick={() => dialog.current?.close()}>閉じる</button>
-            <button className="action primary" type="submit" disabled={saving}>{saving ? "保存中…" : "保存"}</button>
+            <button className="btn" type="button" disabled={saving} onClick={() => dialog.current?.close()}>閉じる</button>
+            <button className="btn primary" type="submit" disabled={saving}>{saving ? "保存中…" : "保存"}</button>
           </div>
         </form>
       ) : (
         <>
           <RequestMessage state={state} label="読み方" />
-          <button className="action" type="button" onClick={() => dialog.current?.close()}>閉じる</button>
+          <button className="btn" type="button" onClick={() => dialog.current?.close()}>閉じる</button>
         </>
       )}
     </dialog>
