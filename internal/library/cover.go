@@ -169,7 +169,9 @@ func (s *coverSearch) find(rel string) (coverPage, error) {
 				if page, ok := s.tryFolder(child, dir.pages); ok {
 					return page, nil
 				}
-			case nextRel == "" && (err != nil || dir.kind() == Folder):
+			case nextRel == "":
+				// Entries lists every other child directory as Folder,
+				// including those with both pages and subfolders.
 				nextRel, next, nextErr = child, dir, err
 			}
 		}

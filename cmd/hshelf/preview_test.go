@@ -71,6 +71,19 @@ func TestRootCoverDescendsTheFirstFolderInNaturalOrder(t *testing.T) {
 	}
 }
 
+func TestCoverDescendsIntoTheFirstFolderWithPagesAndSubfolders(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "Shelf/A/own.png", stripedPage(t))
+	writeFile(t, root, "Shelf/A/sub/p1.png", pngPage(t))
+	writeFile(t, root, "Shelf/B/Empty/notes.txt", nil)
+	h := previewHandler(root, t.TempDir())
+	want := get(t, h, "/api/cover/Comics/Shelf/A", nil)
+	got := get(t, h, "/api/cover/Comics/Shelf", nil)
+	if got.Code != http.StatusOK || !bytes.Equal(got.Body.Bytes(), want.Body.Bytes()) {
+		t.Fatalf("shelf cover = %d, want cover from A/own.png", got.Code)
+	}
+}
+
 func TestCoverDoesNotBacktrackFromAnEmptyFirstFolder(t *testing.T) {
 	root := t.TempDir()
 	writeFile(t, root, "Shelf/Series2/Empty/notes.txt", nil)
