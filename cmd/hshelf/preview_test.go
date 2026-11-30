@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -55,6 +56,86 @@ func TestRootCoverUsesTheFirstNonemptyBook(t *testing.T) {
 	rootCover := get(t, h, "/api/cover/Comics", nil)
 	if bookCover.Code != http.StatusOK || rootCover.Code != http.StatusOK || !bytes.Equal(bookCover.Body.Bytes(), rootCover.Body.Bytes()) {
 		t.Fatalf("root and first nonempty book cover differ: statuses %d and %d", rootCover.Code, bookCover.Code)
+	}
+}
+
+func TestRootCoverDescendsTheFirstFolderInNaturalOrder(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "Series10/Volume/p1.png", pngPage(t))
+	writeFile(t, root, "Series2/Story/Volume/p1.png", stripedPage(t))
+	h := previewHandler(root, t.TempDir())
+	want := get(t, h, "/api/cover/Comics/Series2/Story/Volume", nil)
+	got := get(t, h, "/api/cover/Comics", nil)
+	if got.Code != http.StatusOK || !bytes.Equal(got.Body.Bytes(), want.Body.Bytes()) {
+		t.Fatalf("root cover = %d, want cover from Series2/Story/Volume", got.Code)
+	}
+}
+
+func TestCoverDoesNotBacktrackFromAnEmptyFirstFolder(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "Shelf/Series2/Empty/notes.txt", nil)
+	writeFile(t, root, "Shelf/Series10/Volume/p1.png", pngPage(t))
+	assertJSON(t, get(t, previewHandler(root, t.TempDir()), "/api/cover/Comics/Shelf", nil), http.StatusNotFound, `{"error":"not_found"}`)
+}
+
+func TestCoverStopsDescendingAfterEightFolders(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "Shelf/"+strings.Repeat("nested/", 9)+"p1.png", pngPage(t))
+	assertJSON(t, get(t, previewHandler(root, t.TempDir()), "/api/cover/Comics/Shelf", nil), http.StatusNotFound, `{"error":"not_found"}`)
+}
+
+func TestCoverSkipsAChildBookWithNoReadablePages(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "Shelf/Book1/p1.jpg", []byte("<!DOCTYPE html>"))
+	writeZIP(t, root, "Shelf/Book2.cbz", []string{"p1.png"}, pngPage(t))
+	decodePreview(t, get(t, previewHandler(root, t.TempDir()), "/api/cover/Comics/Shelf", nil))
+}
+
+func TestMissingCoverIsReusedUntilTheExploredDirectoryChanges(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "Shelf/Series/Volume/notes.txt", nil)
+	dir := filepath.Join(root, "Shelf", "Series", "Volume")
+	oldTime := time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC)
+	if err := os.Chtimes(dir, oldTime, oldTime); err != nil {
+		t.Fatal(err)
+	}
+	h := previewHandler(root, t.TempDir())
+	url := "/api/cover/Comics/Shelf"
+	assertJSON(t, get(t, h, url, nil), http.StatusNotFound, `{"error":"not_found"}`)
+
+	writeFile(t, root, "Shelf/Series/Volume/p1.png", pngPage(t))
+	if err := os.Chtimes(dir, oldTime, oldTime); err != nil {
+		t.Fatal(err)
+	}
+	assertJSON(t, get(t, h, url, nil), http.StatusNotFound, `{"error":"not_found"}`)
+
+	newTime := oldTime.Add(time.Second)
+	if err := os.Chtimes(dir, newTime, newTime); err != nil {
+		t.Fatal(err)
+	}
+	decodePreview(t, get(t, h, url, nil))
+}
+
+func TestCoverReusesTheSelectedPageWhileDirectoryMTimesMatch(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "Shelf/Series/Volume/p2.png", stripedPage(t))
+	dir := filepath.Join(root, "Shelf", "Series", "Volume")
+	mtime := time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC)
+	if err := os.Chtimes(dir, mtime, mtime); err != nil {
+		t.Fatal(err)
+	}
+	h := previewHandler(root, t.TempDir())
+	url := "/api/cover/Comics/Shelf"
+	first := get(t, h, url, nil)
+	decodePreview(t, first)
+
+	// Simulate a filesystem that has not yet exposed the directory change.
+	writeFile(t, root, "Shelf/Series/Volume/p1.png", pngPage(t))
+	if err := os.Chtimes(dir, mtime, mtime); err != nil {
+		t.Fatal(err)
+	}
+	if got := get(t, h, url, nil); got.Code != http.StatusOK || !bytes.Equal(got.Body.Bytes(), first.Body.Bytes()) {
+		t.Fatalf("cover after an undetected directory change = %d, want the previous cover", got.Code)
 	}
 }
 

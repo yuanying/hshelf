@@ -18,7 +18,7 @@ hshelf 2.x では、UTF-8 の指定がなく名前が CP932（Windows の Shift_
 
 ### 本 ADR で決定しないこと
 
-- 本の表紙の選び方は ADR-0003 の Decision 項 2（表紙と再利用）で扱う。
+- 本のページから表紙を選ぶ規則は ADR-0003 の Decision 項 2（表紙と再利用）、フォルダ階層の探索は ADR-0011 の Decision 項 1（表紙の探索）で扱う。
 - 自然順の同順位の扱いやアーカイブ読み取り API の形は、hshelf 2.0.0 のライブラリ実装で扱う。
 
 ## Consequences
@@ -39,6 +39,7 @@ hshelf 2.x では、UTF-8 の指定がなく名前が CP932（Windows の Shift_
 - Related: [ADR-0003 サムネイルと表紙を要求時に生成してキャッシュする](0003-cache-thumbnails-and-covers-on-demand.md)
 - Related: [ADR-0005 フラグと環境変数で設定し Go から直接配信する](0005-configure-and-serve-directly.md)
 - Related: [ADR-0006 共通の基準高さでページを横に並べる](0006-lay-out-reader-pages-at-a-shared-height.md)
+- Related: [ADR-0011 表紙を先頭のフォルダの枝で探し、探索結果を覚える](0011-find-covers-down-the-first-folder-branch.md)
 
 ## References
 
