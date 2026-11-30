@@ -1,18 +1,81 @@
-/* 夜の書架 — 暗い部屋で表紙だけが灯って見える本棚。色は表紙に譲り、UI は灯り色 1 色に絞る。 */
+/* 朝と潮の書架 — 夜の書架の構成のまま、配色を 2 つから選ぶ。
+   ライト = 朝の書架 (c2): 紙色の地に青インク 1 色。ダーク = 潮灯り (c4): 暗い地に青緑 1 色。
+   既定は OS の設定に従い、上端のバーの切り替えで選んだものを優先する (src/theme.tsx が <html data-theme> を決める)。
+   リーダーの地はどちらでも暗い。ライトではリーダーの中を朝の書架のリーダー用の色に差し替える。 */
 :root {
   color-scheme: dark;
-  --bg: #111316;
-  --surface: #191c21;
-  --raised: #22262c;
-  --hover: #2a2f37;
-  --ink: #ece8e1;
-  --muted: #9ba2ac;
-  --faint: #6c737d;
-  --line: #2c3139;
-  --accent: #f0b354;
-  --accent-ink: #1b1406;
-  --danger: #ef7d6b;
-  --stage: #0a0b0d;
+  --bg: #0e1316;
+  --surface: #151b1f;
+  --raised: #1c2429;
+  --hover: #243036;
+  --ink: #e7ecea;
+  --muted: #97a5a9;
+  --faint: #7a898e;
+  --line: #27333a;
+  --accent: #3ecfbd;
+  --accent-ink: #03211d;
+  --accent-hover: color-mix(in srgb, var(--accent) 88%, #fff);
+  --danger: #f27d70;
+  --veil: #1a0f0ecc;
+  --images: #b9aef2;
+  --images-line: 35%;
+  --images-dash: 50%;
+  --well: #0a0b0c;
+  --stage: #0a0b0c;
+  --shadow: #000;
+  --placeholder-glow: #ffffff0a;
+  --end-glow: 45%;
+  --overlay-ink: #edf3f1;
+  --rbtn: #182125e6;
+  --dock: #131b1eeb;
+  --sheet: #131a1d;
+}
+/* 朝の書架 (c2) */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f5f1;
+  --surface: #ffffff;
+  --raised: #eceee9;
+  --hover: #e1e5e2;
+  --ink: #1b232b;
+  --muted: #505b66;
+  --faint: #66707a;
+  --line: #d6dad5;
+  --accent: #0f6690;
+  --accent-ink: #ffffff;
+  --accent-hover: color-mix(in srgb, var(--accent) 86%, #000);
+  --danger: #b8342a;
+  --veil: #fbeeeae6;
+  --images: #2f7a4f;
+  --images-line: 40%;
+  --images-dash: 60%;
+  --well: #e7eae6;
+  --stage: #14181d;
+  --shadow: #1b2b3a;
+  --placeholder-glow: #ffffff80;
+}
+/* 朝の書架のリーダー: ページを見せる地は暗いまま。中 (操作パネル・読了・ダイアログ) は暗い地用の色。 */
+:root[data-theme="light"] .reader {
+  color-scheme: dark;
+  --surface: #1b2026;
+  --raised: #242a31;
+  --hover: #2c333b;
+  --ink: #e9eef2;
+  --muted: #9aa6b1;
+  --faint: #7d8893;
+  --line: #2b323a;
+  --accent: #6fc3df;
+  --accent-ink: #04202b;
+  --accent-hover: color-mix(in srgb, var(--accent) 88%, #fff);
+  --danger: #ff8a7a;
+  --shadow: #000;
+  --end-glow: 35%;
+  --overlay-ink: var(--ink);
+  --rbtn: #1d232ae6;
+  --dock: #171c22eb;
+  --sheet: #1a1f25;
+}
+:root {
   --radius: 10px;
   --target: 2.25rem;
   --gutter: clamp(.75rem, 2.4vw, 2rem);
@@ -97,6 +160,23 @@ button, input, select { font: inherit; color: inherit; }
 }
 .up:hover { color: var(--accent); border-color: var(--accent); }
 .crumbs { min-width: 0; flex: 1; }
+.theme-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: .35rem;
+  min-width: var(--target);
+  min-height: var(--target);
+  padding: 0 .75rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font-size: .8rem;
+  cursor: pointer;
+}
+.theme-toggle:hover { color: var(--accent); border-color: var(--accent); }
+.theme-mark { color: var(--accent); font-size: 1rem; line-height: 1; }
 .breadcrumbs {
   display: flex;
   align-items: center;
@@ -135,7 +215,7 @@ button, input, select { font: inherit; color: inherit; }
 }
 .action:hover { background: var(--hover); }
 .action.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.action.primary:hover { background: color-mix(in srgb, var(--accent) 88%, #fff); }
+.action.primary:hover { background: var(--accent-hover); }
 .action.ghost { background: transparent; }
 .action.ghost:hover { background: var(--raised); }
 .action:disabled { cursor: default; opacity: .5; }
@@ -153,7 +233,7 @@ img.artwork { object-fit: cover; object-position: 100% 0; }
   display: grid;
   place-items: center;
   background:
-    radial-gradient(circle at 50% 40%, #ffffff0a, #0000 60%),
+    radial-gradient(circle at 50% 40%, var(--placeholder-glow), #0000 60%),
     repeating-linear-gradient(135deg, var(--raised) 0 10px, var(--surface) 10px 20px);
   color: var(--faint);
   font-size: .72rem;
@@ -210,7 +290,7 @@ img.artwork { object-fit: cover; object-position: 100% 0; }
   overflow: hidden;
   background: var(--surface);
   text-decoration: none;
-  box-shadow: 0 18px 40px -24px #000;
+  box-shadow: 0 18px 40px -24px var(--shadow);
   transition: transform .18s ease;
 }
 .collection::after {
@@ -318,14 +398,14 @@ img.artwork { object-fit: cover; object-position: 100% 0; }
 .item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .45rem; color: var(--muted); font-size: .76rem; font-variant-numeric: tabular-nums; }
 .kind { padding: 0 .4rem; border: 1px solid var(--line); border-radius: 4px; font-size: .7rem; font-weight: 700; letter-spacing: .04em; }
 .kind-folder { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
-.kind-folder-images { color: #9fd1c1; }
+.kind-folder-images { color: var(--images); border-color: color-mix(in srgb, var(--images) var(--images-line), transparent); }
 .unreadable { color: var(--danger); }
 .item-broken {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  background: #1a0f0ecc;
+  background: var(--veil);
   color: var(--danger);
   font-size: 2rem;
 }
@@ -333,8 +413,8 @@ img.artwork { object-fit: cover; object-position: 100% 0; }
 /* 表紙で探す: 表紙を大きく、名前は 2 行まで */
 .items-covers { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.75rem, 1fr)); gap: 1.4rem clamp(.6rem, 1.4vw, 1.1rem); }
 .items-covers .item-link { display: grid; align-content: start; gap: .5rem; }
-.items-covers .item-cover { aspect-ratio: 3 / 4; border-radius: 6px; box-shadow: 0 10px 22px -14px #000; transition: transform .15s ease, box-shadow .15s ease; }
-.items-covers a:hover .item-cover { transform: translateY(-3px); box-shadow: 0 0 0 2px var(--accent), 0 14px 26px -14px #000; }
+.items-covers .item-cover { aspect-ratio: 3 / 4; border-radius: 6px; box-shadow: 0 10px 22px -14px var(--shadow); transition: transform .15s ease, box-shadow .15s ease; }
+.items-covers a:hover .item-cover { transform: translateY(-3px); box-shadow: 0 0 0 2px var(--accent), 0 14px 26px -14px var(--shadow); }
 .items-covers a:hover strong { color: var(--accent); }
 .items-covers .item-info strong {
   display: -webkit-box;
@@ -347,12 +427,12 @@ img.artwork { object-fit: cover; object-position: 100% 0; }
 .items-covers .item-folder .item-cover { overflow: visible; background: none; box-shadow: none; }
 .items-covers .item-folder .item-cover .artwork {
   border-radius: 6px;
-  box-shadow: 5px -5px 0 -1px var(--raised), 10px -10px 0 -2px var(--hover), 0 10px 22px -14px #000;
+  box-shadow: 5px -5px 0 -1px var(--raised), 10px -10px 0 -2px var(--hover), 0 10px 22px -14px var(--shadow);
   width: calc(100% - 10px);
   height: calc(100% - 10px);
   margin-top: 10px;
 }
-.items-covers .item-folder-images .item-cover { outline: 1px dashed #9fd1c180; outline-offset: -1px; }
+.items-covers .item-folder-images .item-cover { outline: 1px dashed color-mix(in srgb, var(--images) var(--images-dash), transparent); outline-offset: -1px; }
 .is-unreadable .item-info { opacity: .75; }
 .is-unreadable .art-placeholder { font-size: 0; }
 
@@ -389,8 +469,8 @@ img.artwork { object-fit: cover; object-position: 100% 0; }
   display: grid;
   gap: 1.1rem;
 }
-.book-cover { aspect-ratio: 3 / 4; border-radius: 8px; overflow: hidden; background: var(--surface); box-shadow: 0 24px 48px -26px #000; }
-.book-cover img.artwork { object-fit: contain; background: var(--stage); }
+.book-cover { aspect-ratio: 3 / 4; border-radius: 8px; overflow: hidden; background: var(--surface); box-shadow: 0 24px 48px -26px var(--shadow); }
+.book-cover img.artwork { object-fit: contain; background: var(--well); }
 .book-info { display: grid; gap: .65rem; min-width: 0; }
 .kicker { color: var(--accent); font-size: .75rem; font-weight: 700; letter-spacing: .08em; }
 .book-info h1 { font-size: clamp(1.2rem, 2vw, 1.55rem); }
@@ -437,7 +517,7 @@ img.artwork { object-fit: cover; object-position: 100% 0; }
   aspect-ratio: 3 / 4;
   border-radius: 5px;
   overflow: hidden;
-  background: var(--stage);
+  background: var(--well);
 }
 .thumb-wide .thumb { aspect-ratio: auto; height: 100%; }
 .thumb img.artwork { object-fit: contain; object-position: center; }
@@ -463,7 +543,8 @@ img.artwork { object-fit: cover; object-position: 100% 0; }
 }
 .thumb:hover { box-shadow: inset 0 0 0 2px var(--muted); }
 .thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.thumb[aria-current] { box-shadow: 0 0 0 3px var(--accent), 0 0 24px color-mix(in srgb, var(--accent) 45%, transparent); }
+/* 青緑の表紙やページに枠が溶けないよう、暗い隙間を挟んだ二重の輪にする */
+.thumb[aria-current] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px var(--accent), 0 0 24px color-mix(in srgb, var(--accent) 45%, transparent); }
 .thumb[aria-current] .thumb-caption { background: var(--accent); color: var(--accent-ink); }
 .thumb-flag {
   position: absolute;
@@ -499,6 +580,7 @@ button.play-mark:hover { background: var(--accent); color: var(--accent-ink); bo
   position: fixed;
   inset: 0;
   background: var(--stage);
+  color: var(--ink);
   outline: none;
   overflow: hidden;
 }
@@ -520,7 +602,7 @@ button.play-mark:hover { background: var(--accent); color: var(--accent-ink); bo
 .reader-rail { position: relative; height: 100%; }
 .reader-stop { position: absolute; inset-block: 0; scroll-snap-align: center; }
 .reader-sheet { position: absolute; top: 50%; transform: translateY(-50%); }
-.unreadable-sheet { display: grid; place-items: center; text-align: center; color: var(--danger); background: #16191d; border: 1px dashed #ef7d6b55; }
+.unreadable-sheet { display: grid; place-items: center; text-align: center; color: var(--danger); background: var(--sheet); border: 1px dashed color-mix(in srgb, var(--danger) 33%, transparent); }
 .video-sheet img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .reader-end { display: grid; place-items: center; padding: 1rem; text-align: center; }
 .end-card { display: grid; justify-items: center; gap: .4rem; max-width: 28rem; }
@@ -535,7 +617,7 @@ button.play-mark:hover { background: var(--accent); color: var(--accent-ink); bo
   color: var(--accent-ink);
   font-size: 1.6rem;
   font-weight: 800;
-  box-shadow: 0 0 40px color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow: 0 0 40px color-mix(in srgb, var(--accent) var(--end-glow), transparent);
 }
 .end-card h2 { font-size: 1.6rem; }
 .end-title { overflow-wrap: anywhere; font-weight: 600; }
@@ -546,7 +628,7 @@ button.play-mark:hover { background: var(--accent); color: var(--accent-ink); bo
 .reader-overlay {
   position: absolute;
   inset-inline: 0;
-  color: #f2efe9;
+  color: var(--overlay-ink);
   padding-inline: max(var(--gutter), env(safe-area-inset-left)) max(var(--gutter), env(safe-area-inset-right));
   pointer-events: none;
 }
@@ -582,7 +664,7 @@ button.play-mark:hover { background: var(--accent); color: var(--accent-ink); bo
   padding: .3rem .95rem;
   border: 1px solid #ffffff26;
   border-radius: 999px;
-  background: #1d2026e6;
+  background: var(--rbtn);
   backdrop-filter: blur(10px);
   color: inherit;
   font-size: .88rem;
@@ -594,7 +676,7 @@ button.play-mark:hover { background: var(--accent); color: var(--accent-ink); bo
 .rbtn:disabled { opacity: .35; cursor: default; }
 .rbtn-icon { color: var(--accent); }
 .rbtn-back { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.rbtn-back:hover:not(:disabled) { color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 88%, #fff); }
+.rbtn-back:hover:not(:disabled) { color: var(--accent-ink); background: var(--accent-hover); }
 .reader-bottom {
   bottom: 0;
   display: flex;
@@ -610,7 +692,7 @@ button.play-mark:hover { background: var(--accent); color: var(--accent-ink); bo
   padding: .75rem 1rem;
   border: 1px solid #ffffff1f;
   border-radius: 18px;
-  background: #16181ceb;
+  background: var(--dock);
   backdrop-filter: blur(14px);
   box-shadow: 0 20px 50px -20px #000;
 }
@@ -632,7 +714,7 @@ button.play-mark:hover { background: var(--accent); color: var(--accent-ink); bo
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 16px;
-  box-shadow: 0 30px 70px -20px #000;
+  box-shadow: 0 30px 70px -20px var(--shadow);
 }
 .reading-dialog::backdrop, .video-dialog::backdrop { background: #000b; backdrop-filter: blur(3px); }
 .reading-dialog h2, .video-dialog h2 { font-size: 1.1rem; margin-bottom: .3rem; }
@@ -650,10 +732,34 @@ button.play-mark:hover { background: var(--accent); color: var(--accent-ink); bo
 .reading-dialog-actions, .video-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
 .video-dialog video { display: block; width: 100%; max-height: 65dvh; border-radius: 8px; background: #000; }
 
+/* ── 朝の書架 (ライト) だけの形: 影は薄く、表紙に細い縁、光の代わりに淡い輪 ── */
+[data-theme="light"] .brand-mark { box-shadow: none; }
+[data-theme="light"] .collection { background: var(--well); box-shadow: 0 1px 0 var(--line), 0 18px 36px -22px color-mix(in srgb, var(--shadow) 55%, transparent); }
+[data-theme="light"] .collection::after { background: linear-gradient(180deg, #0000 45%, #0d1a26d9); }
+[data-theme="light"] .collection:hover { box-shadow: 0 0 0 2px var(--accent), 0 18px 36px -22px color-mix(in srgb, var(--shadow) 55%, transparent); }
+[data-theme="light"] .collection-name { color: #fff; text-shadow: 0 1px 6px #0008; }
+[data-theme="light"] .collection:hover .collection-name { color: #fff; text-decoration: underline; text-underline-offset: .2em; }
+[data-theme="light"] .items-covers .item-cover { background: var(--well); box-shadow: 0 0 0 1px color-mix(in srgb, var(--shadow) 10%, transparent), 0 10px 20px -14px color-mix(in srgb, var(--shadow) 70%, transparent); }
+[data-theme="light"] .items-covers a:hover .item-cover { box-shadow: 0 0 0 2px var(--accent), 0 14px 24px -14px color-mix(in srgb, var(--shadow) 70%, transparent); }
+[data-theme="light"] .items-covers .item-folder .item-cover { background: none; box-shadow: none; }
+[data-theme="light"] .items-covers .item-folder .item-cover .artwork {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--shadow) 10%, transparent),
+    5px -5px 0 -1px var(--surface), 5px -5px 0 0 var(--line),
+    10px -10px 0 -2px var(--hover), 10px -10px 0 -1px var(--line),
+    0 10px 20px -14px color-mix(in srgb, var(--shadow) 70%, transparent);
+}
+[data-theme="light"] .book-cover { background: var(--well); box-shadow: 0 0 0 1px color-mix(in srgb, var(--shadow) 10%, transparent), 0 22px 40px -26px color-mix(in srgb, var(--shadow) 80%, transparent); }
+[data-theme="light"] .thumb[aria-current] { box-shadow: 0 0 0 3px var(--accent), 0 0 0 7px color-mix(in srgb, var(--accent) 22%, transparent); }
+[data-theme="light"] .reading-dialog, [data-theme="light"] .video-dialog { box-shadow: 0 30px 70px -20px color-mix(in srgb, var(--shadow) 70%, transparent); }
+[data-theme="light"] .reading-dialog::backdrop, [data-theme="light"] .video-dialog::backdrop { background: #0d1a2699; }
+
 /* ── スマホ ── */
 @media (max-width: 720px) {
   :root { --bar: 3rem; }
   .brand-name { display: none; }
+  .theme-toggle { justify-content: center; padding: 0; }
+  .theme-label { display: none; }
   .folder-head .action { min-height: 2.4rem; padding-inline: .8rem; font-size: .8rem; }
   .toolbar { gap: .45rem; }
   .filter { flex-basis: 100%; max-width: none; }

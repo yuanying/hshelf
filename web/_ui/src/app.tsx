@@ -3,12 +3,17 @@ import { BookScreen } from "./book";
 import { ReaderScreen } from "./reader";
 import { bookHref, parseRoute, readerHref } from "./routes";
 import { Library } from "./shelf";
+import { setBarColor, useTheme } from "./theme";
 import { Link, TopBar } from "./ui";
 
 export function App() {
   const [url, setUrl] = useState(() => new URL(location.href));
   const main = useRef<HTMLElement>(null);
   const route = parseRoute(url);
+  const { theme } = useTheme();
+
+  // リーダーはどちらの配色でも暗い地なので、ブラウザのバーの色もリーダーの地に合わせる。
+  useEffect(() => { setBarColor(theme, route.kind === "reader"); }, [route.kind, theme]);
 
   useEffect(() => {
     function onPopState() {
