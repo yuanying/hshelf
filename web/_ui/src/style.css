@@ -1,18 +1,21 @@
-/* 夜の書架 — 暗い部屋で表紙だけが灯って見える本棚。色は表紙に譲り、UI は灯り色 1 色に絞る。 */
+/* 朝の書架 — 夜の書架の構成のまま、北向きの窓の光で見る本棚。紙色の地に青インク 1 色。 */
 :root {
-  color-scheme: dark;
-  --bg: #111316;
-  --surface: #191c21;
-  --raised: #22262c;
-  --hover: #2a2f37;
-  --ink: #ece8e1;
-  --muted: #9ba2ac;
-  --faint: #6c737d;
-  --line: #2c3139;
-  --accent: #f0b354;
-  --accent-ink: #1b1406;
-  --danger: #ef7d6b;
-  --stage: #0a0b0d;
+  color-scheme: light;
+  --bg: #f4f5f1;
+  --surface: #ffffff;
+  --raised: #eceee9;
+  --hover: #e1e5e2;
+  --ink: #1b232b;
+  --muted: #505b66;
+  --faint: #66707a;
+  --line: #d6dad5;
+  --accent: #0f6690;
+  --accent-ink: #ffffff;
+  --danger: #b8342a;
+  --folder-images: #2f7a4f;
+  --well: #e7eae6;
+  --shadow: #1b2b3a;
+  --stage: #14181d;
   --radius: 10px;
   --target: 2.25rem;
   --gutter: clamp(.75rem, 2.4vw, 2rem);
@@ -82,7 +85,6 @@ button, input, select { font: inherit; color: inherit; }
   height: 1.15rem;
   border-radius: 2px 3px 3px 2px;
   background: linear-gradient(90deg, var(--accent) 0 22%, #0000 22% 30%, var(--accent) 30%);
-  box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 .up {
   display: inline-grid;
@@ -135,7 +137,7 @@ button, input, select { font: inherit; color: inherit; }
 }
 .action:hover { background: var(--hover); }
 .action.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.action.primary:hover { background: color-mix(in srgb, var(--accent) 88%, #fff); }
+.action.primary:hover { background: color-mix(in srgb, var(--accent) 86%, #000); }
 .action.ghost { background: transparent; }
 .action.ghost:hover { background: var(--raised); }
 .action:disabled { cursor: default; opacity: .5; }
@@ -153,7 +155,7 @@ img.artwork { object-fit: cover; object-position: 100% 0; }
   display: grid;
   place-items: center;
   background:
-    radial-gradient(circle at 50% 40%, #ffffff0a, #0000 60%),
+    radial-gradient(circle at 50% 40%, #ffffff80, #0000 60%),
     repeating-linear-gradient(135deg, var(--raised) 0 10px, var(--surface) 10px 20px);
   color: var(--faint);
   font-size: .72rem;
@@ -208,24 +210,26 @@ img.artwork { object-fit: cover; object-position: 100% 0; }
   aspect-ratio: 4 / 5;
   border-radius: calc(var(--radius) + 4px);
   overflow: hidden;
-  background: var(--surface);
+  background: var(--well);
   text-decoration: none;
-  box-shadow: 0 18px 40px -24px #000;
+  box-shadow: 0 1px 0 var(--line), 0 18px 36px -22px color-mix(in srgb, var(--shadow) 55%, transparent);
   transition: transform .18s ease;
 }
 .collection::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, #0000 45%, #000c);
+  background: linear-gradient(180deg, #0000 45%, #0d1a26d9);
   pointer-events: none;
 }
-.collection:hover { transform: translateY(-3px); }
-.collection:hover .collection-name { color: var(--accent); }
+.collection:hover { transform: translateY(-3px); box-shadow: 0 0 0 2px var(--accent), 0 18px 36px -22px color-mix(in srgb, var(--shadow) 55%, transparent); }
+.collection:hover .collection-name { text-decoration: underline; text-underline-offset: .2em; }
 .collection-name {
   position: absolute;
   z-index: 1;
   inset: auto 1rem 1rem;
+  color: #fff;
+  text-shadow: 0 1px 6px #0008;
   font-size: clamp(1.1rem, 2vw, 1.45rem);
   font-weight: 750;
   line-height: 1.25;
@@ -318,14 +322,14 @@ img.artwork { object-fit: cover; object-position: 100% 0; }
 .item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .45rem; color: var(--muted); font-size: .76rem; font-variant-numeric: tabular-nums; }
 .kind { padding: 0 .4rem; border: 1px solid var(--line); border-radius: 4px; font-size: .7rem; font-weight: 700; letter-spacing: .04em; }
 .kind-folder { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
-.kind-folder-images { color: #9fd1c1; }
+.kind-folder-images { color: var(--folder-images); border-color: color-mix(in srgb, var(--folder-images) 40%, transparent); }
 .unreadable { color: var(--danger); }
 .item-broken {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  background: #1a0f0ecc;
+  background: #fbeeeae6;
   color: var(--danger);
   font-size: 2rem;
 }
@@ -333,8 +337,8 @@ img.artwork { object-fit: cover; object-position: 100% 0; }
 /* 表紙で探す: 表紙を大きく、名前は 2 行まで */
 .items-covers { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.75rem, 1fr)); gap: 1.4rem clamp(.6rem, 1.4vw, 1.1rem); }
 .items-covers .item-link { display: grid; align-content: start; gap: .5rem; }
-.items-covers .item-cover { aspect-ratio: 3 / 4; border-radius: 6px; box-shadow: 0 10px 22px -14px #000; transition: transform .15s ease, box-shadow .15s ease; }
-.items-covers a:hover .item-cover { transform: translateY(-3px); box-shadow: 0 0 0 2px var(--accent), 0 14px 26px -14px #000; }
+.items-covers .item-cover { aspect-ratio: 3 / 4; border-radius: 6px; background: var(--well); box-shadow: 0 0 0 1px color-mix(in srgb, var(--shadow) 10%, transparent), 0 10px 20px -14px color-mix(in srgb, var(--shadow) 70%, transparent); transition: transform .15s ease, box-shadow .15s ease; }
+.items-covers a:hover .item-cover { transform: translateY(-3px); box-shadow: 0 0 0 2px var(--accent), 0 14px 24px -14px color-mix(in srgb, var(--shadow) 70%, transparent); }
 .items-covers a:hover strong { color: var(--accent); }
 .items-covers .item-info strong {
   display: -webkit-box;
@@ -347,12 +351,16 @@ img.artwork { object-fit: cover; object-position: 100% 0; }
 .items-covers .item-folder .item-cover { overflow: visible; background: none; box-shadow: none; }
 .items-covers .item-folder .item-cover .artwork {
   border-radius: 6px;
-  box-shadow: 5px -5px 0 -1px var(--raised), 10px -10px 0 -2px var(--hover), 0 10px 22px -14px #000;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--shadow) 10%, transparent),
+    5px -5px 0 -1px var(--surface), 5px -5px 0 0 var(--line),
+    10px -10px 0 -2px var(--hover), 10px -10px 0 -1px var(--line),
+    0 10px 20px -14px color-mix(in srgb, var(--shadow) 70%, transparent);
   width: calc(100% - 10px);
   height: calc(100% - 10px);
   margin-top: 10px;
 }
-.items-covers .item-folder-images .item-cover { outline: 1px dashed #9fd1c180; outline-offset: -1px; }
+.items-covers .item-folder-images .item-cover { outline: 1px dashed color-mix(in srgb, var(--folder-images) 60%, transparent); outline-offset: -1px; }
 .is-unreadable .item-info { opacity: .75; }
 .is-unreadable .art-placeholder { font-size: 0; }
 
@@ -389,8 +397,8 @@ img.artwork { object-fit: cover; object-position: 100% 0; }
   display: grid;
   gap: 1.1rem;
 }
-.book-cover { aspect-ratio: 3 / 4; border-radius: 8px; overflow: hidden; background: var(--surface); box-shadow: 0 24px 48px -26px #000; }
-.book-cover img.artwork { object-fit: contain; background: var(--stage); }
+.book-cover { aspect-ratio: 3 / 4; border-radius: 8px; overflow: hidden; background: var(--well); box-shadow: 0 0 0 1px color-mix(in srgb, var(--shadow) 10%, transparent), 0 22px 40px -26px color-mix(in srgb, var(--shadow) 80%, transparent); }
+.book-cover img.artwork { object-fit: contain; background: var(--well); }
 .book-info { display: grid; gap: .65rem; min-width: 0; }
 .kicker { color: var(--accent); font-size: .75rem; font-weight: 700; letter-spacing: .08em; }
 .book-info h1 { font-size: clamp(1.2rem, 2vw, 1.55rem); }
@@ -437,7 +445,7 @@ img.artwork { object-fit: cover; object-position: 100% 0; }
   aspect-ratio: 3 / 4;
   border-radius: 5px;
   overflow: hidden;
-  background: var(--stage);
+  background: var(--well);
 }
 .thumb-wide .thumb { aspect-ratio: auto; height: 100%; }
 .thumb img.artwork { object-fit: contain; object-position: center; }
@@ -463,7 +471,7 @@ img.artwork { object-fit: cover; object-position: 100% 0; }
 }
 .thumb:hover { box-shadow: inset 0 0 0 2px var(--muted); }
 .thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.thumb[aria-current] { box-shadow: 0 0 0 3px var(--accent), 0 0 24px color-mix(in srgb, var(--accent) 45%, transparent); }
+.thumb[aria-current] { box-shadow: 0 0 0 3px var(--accent), 0 0 0 7px color-mix(in srgb, var(--accent) 22%, transparent); }
 .thumb[aria-current] .thumb-caption { background: var(--accent); color: var(--accent-ink); }
 .thumb-flag {
   position: absolute;
@@ -495,7 +503,22 @@ button.play-mark { cursor: pointer; }
 button.play-mark:hover { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 
 /* ── リーダー ── */
+/* ページを見せる地は暗いまま。漫画の白い紙の端を地に溶かさず、夜に読むときも眩しくしない。
+   リーダーの中 (操作パネル・読了・ダイアログ) は暗い地用の色に差し替える。 */
 .reader {
+  color-scheme: dark;
+  --surface: #1b2026;
+  --raised: #242a31;
+  --hover: #2c333b;
+  --ink: #e9eef2;
+  --muted: #9aa6b1;
+  --faint: #7d8893;
+  --line: #2b323a;
+  --accent: #6fc3df;
+  --accent-ink: #04202b;
+  --danger: #ff8a7a;
+  --shadow: #000;
+  color: var(--ink);
   position: fixed;
   inset: 0;
   background: var(--stage);
@@ -520,7 +543,7 @@ button.play-mark:hover { background: var(--accent); color: var(--accent-ink); bo
 .reader-rail { position: relative; height: 100%; }
 .reader-stop { position: absolute; inset-block: 0; scroll-snap-align: center; }
 .reader-sheet { position: absolute; top: 50%; transform: translateY(-50%); }
-.unreadable-sheet { display: grid; place-items: center; text-align: center; color: var(--danger); background: #16191d; border: 1px dashed #ef7d6b55; }
+.unreadable-sheet { display: grid; place-items: center; text-align: center; color: var(--danger); background: #1a1f25; border: 1px dashed #ff8a7a55; }
 .video-sheet img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .reader-end { display: grid; place-items: center; padding: 1rem; text-align: center; }
 .end-card { display: grid; justify-items: center; gap: .4rem; max-width: 28rem; }
@@ -535,7 +558,7 @@ button.play-mark:hover { background: var(--accent); color: var(--accent-ink); bo
   color: var(--accent-ink);
   font-size: 1.6rem;
   font-weight: 800;
-  box-shadow: 0 0 40px color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow: 0 0 40px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 .end-card h2 { font-size: 1.6rem; }
 .end-title { overflow-wrap: anywhere; font-weight: 600; }
@@ -546,7 +569,7 @@ button.play-mark:hover { background: var(--accent); color: var(--accent-ink); bo
 .reader-overlay {
   position: absolute;
   inset-inline: 0;
-  color: #f2efe9;
+  color: var(--ink);
   padding-inline: max(var(--gutter), env(safe-area-inset-left)) max(var(--gutter), env(safe-area-inset-right));
   pointer-events: none;
 }
@@ -582,7 +605,7 @@ button.play-mark:hover { background: var(--accent); color: var(--accent-ink); bo
   padding: .3rem .95rem;
   border: 1px solid #ffffff26;
   border-radius: 999px;
-  background: #1d2026e6;
+  background: #1d232ae6;
   backdrop-filter: blur(10px);
   color: inherit;
   font-size: .88rem;
@@ -610,7 +633,7 @@ button.play-mark:hover { background: var(--accent); color: var(--accent-ink); bo
   padding: .75rem 1rem;
   border: 1px solid #ffffff1f;
   border-radius: 18px;
-  background: #16181ceb;
+  background: #171c22eb;
   backdrop-filter: blur(14px);
   box-shadow: 0 20px 50px -20px #000;
 }
@@ -632,9 +655,9 @@ button.play-mark:hover { background: var(--accent); color: var(--accent-ink); bo
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 16px;
-  box-shadow: 0 30px 70px -20px #000;
+  box-shadow: 0 30px 70px -20px color-mix(in srgb, var(--shadow) 70%, transparent);
 }
-.reading-dialog::backdrop, .video-dialog::backdrop { background: #000b; backdrop-filter: blur(3px); }
+.reading-dialog::backdrop, .video-dialog::backdrop { background: #0d1a2699; backdrop-filter: blur(3px); }
 .reading-dialog h2, .video-dialog h2 { font-size: 1.1rem; margin-bottom: .3rem; }
 .reading-dialog p, .reading-dialog small { color: var(--muted); font-size: .85rem; }
 .reading-dialog fieldset { display: grid; gap: .3rem; border: 0; margin: .75rem 0 0; padding: 0; }
