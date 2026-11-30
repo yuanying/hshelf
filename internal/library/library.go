@@ -293,6 +293,11 @@ func (d directory) kind() Kind {
 }
 
 func scan(root *os.Root, rel string) (directory, error) {
+	return scanDirectory(root, rel, nil)
+}
+
+// onUnresolvedLink, if supplied, observes symlinks skipped after a failed Stat.
+func scanDirectory(root *os.Root, rel string, onUnresolvedLink func(string)) (directory, error) {
 	dir, err := root.OpenRoot(filepath.FromSlash(rel))
 	if err != nil {
 		return directory{}, err
@@ -311,8 +316,12 @@ func scan(root *os.Root, rel string) (directory, error) {
 		}
 		mode := entry.Type()
 		if mode&fs.ModeSymlink != 0 {
-			info, err := root.Stat(filepath.FromSlash(path.Join(rel, name)))
+			link := path.Join(rel, name)
+			info, err := root.Stat(filepath.FromSlash(link))
 			if err != nil {
+				if onUnresolvedLink != nil {
+					onUnresolvedLink(link)
+				}
 				continue
 			}
 			mode = info.Mode()

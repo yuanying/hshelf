@@ -129,6 +129,23 @@ func TestMissingCoverIsReusedUntilTheExploredDirectoryChanges(t *testing.T) {
 	decodePreview(t, get(t, h, url, nil))
 }
 
+func TestMissingCoverAppearsWhenSymlinkTargetIsCreated(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "Book/notes.txt", nil)
+	if err := os.Mkdir(filepath.Join(root, "Staging"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../Staging/page.png", filepath.Join(root, "Book", "p1.png")); err != nil {
+		t.Fatal(err)
+	}
+	h := previewHandler(root, t.TempDir())
+	url := "/api/cover/Comics/Book"
+	assertJSON(t, get(t, h, url, nil), http.StatusNotFound, `{"error":"not_found"}`)
+
+	writeFile(t, root, "Staging/page.png", pngPage(t))
+	decodePreview(t, get(t, h, url, nil))
+}
+
 func TestCoverReusesTheSelectedPageWhileDirectoryMTimesMatch(t *testing.T) {
 	root := t.TempDir()
 	writeFile(t, root, "Shelf/Series/Volume/p2.png", stripedPage(t))
