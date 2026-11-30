@@ -10,9 +10,10 @@ export type Entry = Root & (
 
 export type Shelf = { path: string; breadcrumbs: NamedPath[]; entries: Entry[] };
 export type BookRef = { path: string; images?: "direct" };
-export type Page = { index: number; name: string; width: number; height: number; image: string; thumb: string } & (
-  | { kind: "image" }
-  | { kind: "video"; video: string }
+type PageImage = { width: number; height: number; image: string };
+export type Page = { index: number; name: string; thumb: string } & (
+  | { kind: "unreadable" }
+  | (PageImage & ({ kind: "image" } | { kind: "video"; video: string }))
 );
 export type Book = { path: string; title: string; pages: Page[] };
 
@@ -82,10 +83,11 @@ function isShelf(value: unknown): value is Shelf {
 }
 
 function isPage(value: unknown): value is Page {
-  return isRecord(value) && isCount(value.index) && typeof value.name === "string" &&
+  if (!isRecord(value) || !isCount(value.index) || typeof value.name !== "string" || typeof value.thumb !== "string") return false;
+  return value.kind === "unreadable" || (
     isCount(value.width) && value.width > 0 && isCount(value.height) && value.height > 0 &&
-    typeof value.image === "string" && typeof value.thumb === "string" &&
-    (value.kind === "image" || (value.kind === "video" && typeof value.video === "string"));
+    typeof value.image === "string" && (value.kind === "image" || (value.kind === "video" && typeof value.video === "string"))
+  );
 }
 
 function isBook(value: unknown): value is Book {

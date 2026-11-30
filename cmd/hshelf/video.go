@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"os/exec"
 	"slices"
@@ -77,10 +76,4 @@ func durationFromInputReport(err error) float64 {
 	return 0
 }
 
-func serveVideoPlaceholder(w http.ResponseWriter, r *http.Request) {
-	const icon = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" viewBox="0 0 160 90"><rect width="160" height="90" fill="#26313d"/><circle cx="80" cy="45" r="24" fill="#435464"/><path d="M74 33v24l18-12z" fill="#fff"/></svg>`
-	w.Header().Set("Content-Type", "image/svg+xml")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Cache-Control", "no-store")
-	http.ServeContent(w, r, "", time.Time{}, strings.NewReader(icon))
-}
+const videoPlaceholder = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" viewBox="0 0 160 90"><rect width="160" height="90" fill="#26313d"/><circle cx="80" cy="45" r="24" fill="#435464"/><path d="M74 33v24l18-12z" fill="#fff"/></svg>`
