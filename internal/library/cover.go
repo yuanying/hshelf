@@ -73,10 +73,11 @@ func (p coverPage) use(root *os.Root, use func(Page, int) bool) bool {
 }
 
 type coverStamp struct {
-	rel   string
-	mtime time.Time
-	isDir bool
-	size  int64
+	rel        string
+	mtime      time.Time
+	isDir      bool
+	size       int64
+	unresolved bool
 }
 
 type coverResult struct {
@@ -88,6 +89,12 @@ type coverResult struct {
 func (r coverResult) valid(root *os.Root) bool {
 	for _, stamp := range r.stamps {
 		info, err := root.Stat(filepath.FromSlash(stamp.rel))
+		if stamp.unresolved {
+			if err == nil {
+				return false
+			}
+			continue
+		}
 		if err != nil || info.IsDir() != stamp.isDir || !info.ModTime().Equal(stamp.mtime) ||
 			(!stamp.isDir && stamp.size != info.Size()) {
 			return false
@@ -115,7 +122,10 @@ func (s *coverSearch) stat(rel string) fs.FileInfo {
 }
 
 func (s *coverSearch) scan(rel string) (directory, error) {
-	contents, err := scan(s.root, rel)
+	contents, err := scanDirectory(s.root, rel, func(link string) {
+		// The target can appear without changing the scanned directory.
+		s.stamps = append(s.stamps, coverStamp{rel: link, unresolved: true})
+	})
 	if err != nil {
 		s.incomplete = true
 	}
