@@ -1,4 +1,4 @@
-FROM node:26.14.0-trixie-slim AS web
+FROM node:26.15.0-trixie-slim AS web
 
 WORKDIR /src/web/_ui
 COPY web/_ui/package.json web/_ui/package-lock.json ./
