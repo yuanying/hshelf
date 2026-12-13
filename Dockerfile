@@ -8,7 +8,7 @@ RUN npm run build
 
 FROM mwader/static-ffmpeg:9.1@sha256:dd09509d8c2152bfa601c8c20e3dd166bde906d37951b9f7e8bbd922267f5ac9 AS ffmpeg
 
-FROM golang:1.27.4-trixie AS test
+FROM golang:1.27.5-trixie AS test
 
 WORKDIR /src
 ENV CGO_ENABLED=0
